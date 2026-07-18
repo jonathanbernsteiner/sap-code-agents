@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "seed": "tsx --env-file=.env.local scripts/seed.ts",
+    "parse-proof": "tsx --env-file=.env.local scripts/parse-proof.ts",
     "migrate": "tsx --env-file=.env.local scripts/migrate.ts",
     "test": "vitest run"
   },
