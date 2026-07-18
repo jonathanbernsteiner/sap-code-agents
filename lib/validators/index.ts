@@ -32,6 +32,8 @@ export interface Rule {
 export interface ValidatorMatch {
   ruleId: string;
   line: number;
+  /** last line of the matched statement (multi-line statements span a range) */
+  endLine: number;
   /** the matched statement, whitespace-normalized — the evidence */
   statement: string;
   /** what matched, e.g. "select on KONV" or "CALL TRANSACTION 'MB01'" */
@@ -45,8 +47,8 @@ export const RULES: Rule[] = (rulesFile as { rules: Rule[] }).rules;
  * Strips full-line (*) and end-of-line (") comments; respects '...' string
  * literals (including '' escapes). Deterministic and side-effect free.
  */
-export function splitStatements(source: string): { text: string; line: number }[] {
-  const statements: { text: string; line: number }[] = [];
+export function splitStatements(source: string): { text: string; line: number; endLine: number }[] {
+  const statements: { text: string; line: number; endLine: number }[] = [];
   let current = "";
   let startLine = -1;
   let line = 1;
@@ -79,7 +81,7 @@ export function splitStatements(source: string): { text: string; line: number }[
       if (ch === '"') break; // end-of-line comment
       if (ch === ".") {
         const text = (current + " " + processed).replace(/\s+/g, " ").trim();
-        if (text) statements.push({ text, line: startLine === -1 ? line : startLine });
+        if (text) statements.push({ text, line: startLine === -1 ? line : startLine, endLine: line });
         current = "";
         processed = "";
         startLine = -1;
@@ -92,7 +94,7 @@ export function splitStatements(source: string): { text: string; line: number }[
     inString = false; // ABAP string literals do not span lines
   }
   const rest = current.replace(/\s+/g, " ").trim();
-  if (rest) statements.push({ text: rest, line: startLine === -1 ? line : startLine });
+  if (rest) statements.push({ text: rest, line: startLine === -1 ? line : startLine, endLine: line });
   return statements;
 }
 
@@ -123,6 +125,7 @@ export function runValidator(rule: Rule, source: string): ValidatorMatch[] {
             matches.push({
               ruleId: rule.id,
               line: stmt.line,
+              endLine: stmt.endLine,
               statement: stmt.text,
               detail: `${op} on ${table.toUpperCase()}`,
             });
@@ -136,6 +139,7 @@ export function runValidator(rule: Rule, source: string): ValidatorMatch[] {
           matches.push({
             ruleId: rule.id,
             line: stmt.line,
+            endLine: stmt.endLine,
             statement: stmt.text,
             detail: `transaction ${tcode.toUpperCase()}`,
           });
@@ -148,6 +152,7 @@ export function runValidator(rule: Rule, source: string): ValidatorMatch[] {
           matches.push({
             ruleId: rule.id,
             line: stmt.line,
+            endLine: stmt.endLine,
             statement: stmt.text,
             detail: `function ${fname.toUpperCase()}`,
           });
@@ -169,5 +174,5 @@ export function runAllValidators(source: string): ValidatorMatch[] {
  * confirm Tier-1 findings.
  */
 export function validateEvidence(rule: Rule, source: string, line: number): boolean {
-  return runValidator(rule, source).some((m) => m.line === line);
+  return runValidator(rule, source).some((m) => line >= m.line && line <= m.endLine);
 }
