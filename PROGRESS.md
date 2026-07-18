@@ -27,6 +27,15 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~03:00 — UI review + polish pass (user-requested, verified in the
+  browser): top-bar search wired (workspace-scoped, ⌘K, keyboard nav, deep-link
+  to /objects?focus=…), Settings page (name+company, local), avatar initial +
+  click menu, markdown rendering for summaries/chat (react-markdown+gfm),
+  markdown-stripped snippets, deep-link vs workspace-reset bug fixed, Next dev
+  "N" badge disabled. Tests 37/37, lint clean, build green, redeployed to
+  https://sap-code-agents.vercel.app and smoke-tested. Still blocked on API
+  credits for the 4 items above (user will top up later; watcher armed).
+
 - 2026-07-19 — Phase 6 step 1: **rules and validators are hereby FROZEN**
   (lib/rules/rules.json @ 12 rules, lib/validators/ as committed at this
   point). The hold-out fixture is authored only after this commit; no rule or
