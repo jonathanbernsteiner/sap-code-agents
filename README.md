@@ -116,7 +116,7 @@ the system would change.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 1 | Parser proof (abaplint over abapGit repo, ≥80% success) | pending |
+| 1 | Parser proof (abaplint over abapGit repo, ≥80% success) | done |
 | 2 | Schema, seeding, incompatibility rules (+ source verification) | pending |
 | 3 | Per-rule deterministic validators + unit tests | pending |
 | 4 | Agent loop, chat UI, benchmark | pending |
