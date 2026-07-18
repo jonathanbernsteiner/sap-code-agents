@@ -33,3 +33,6 @@ next-env.d.ts
 
 # seeder working data (cloned source repos)
 /.seed-cache/
+
+# Supabase CLI local cache
+supabase/.temp/
