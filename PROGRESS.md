@@ -14,7 +14,16 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Blockers
 
-(none)
+- **Anthropic API credit balance exhausted** (hit 2026-07-19 ~02:20 during the
+  Phase 6 re-seed/report of example-manufacturer; error: "Your credit balance
+  is too low to access the Anthropic API"). Tried: direct retry (same 400),
+  verified no alternate key in `.env.local`, confirmed via minimal curl.
+  Only the account owner can top up (console.anthropic.com → Plans & Billing).
+  **Blocked items:** (a) re-seed example-manufacturer summaries+traces
+  (currently 0/13 after the failed pass), (b) report LLM pass for B → hold-out
+  Tier-2 classification, (c) production chat smoke test, (d) final benchmark
+  run. A watcher polls the API and work resumes automatically once credits
+  exist. Everything else (deploy, non-LLM sweep items) continues below.
 
 ## Log
 

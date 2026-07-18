@@ -27,7 +27,7 @@ describe("fixture seeding smoke test", () => {
   const manifest = JSON.parse(readFileSync(join(FIXTURES, "manifest.json"), "utf8"));
 
   it("parses all fixture objects without failures", () => {
-    expect(result.objects).toHaveLength(12);
+    expect(result.objects).toHaveLength(13);
     expect(result.objects.filter((o) => o.parseStatus !== "ok")).toEqual([]);
     expect(result.unattachedFiles).toEqual([]);
   });
