@@ -9,7 +9,7 @@ Update this file and the README status table after every phase, then commit + pu
 | 2 | Schema, seeding, incompatibility rules | done | `npm run migrate`: 001_core_schema applied. `npm run seed` open-source-abap: 628 objects (0 parse-failed), 5270 edges (3628 resolved), 587 table accesses, 628 Haiku summaries + 628 traces, 0 usage rows (renders "no usage data"). example-manufacturer: 12 objects, 32 edges, 19 accesses, 9 usage rows (SIMULATED, from deterministic `npm run gen-usage`, dead objects=0), 12 summaries + traces. `npm run seed-rules`: 12 rules, every one cites a web-verified SAP Note (2220005, 2206980, 2270333, 2210569, 2265093, 2267306, 2226380, 2270544, 2270404, 2270387, 2267310) |
 | 3 | Per-rule validators + unit tests | done | `npm test`: 37/37 green (2 files) — per-rule positive + near-miss negative for all 12 Tier-1-eligible rules, statement-splitter tests (multi-line/comments/literals), fixture seeder smoke test incl. MB01 validator trip + deterministic usage.csv checks |
 | 4 | Agent loop, chat UI, benchmark | done | `npm run build` green (11 routes). `npm run benchmark`: 9/9 passed through the real agent (claude-sonnet-5, 4 tools, ≤10 calls — observed 1–7 per question). Manual curl against dev server (:3100) streamed NDJSON: tool_use read_object → grounded answer citing file + tables, MKPF compat-view note relayed. UI: Overview/Chat/Objects/Report pages from design-guidance scaffold; diagrams computed by lib/diagram (edges→Mermaid), never LLM-written |
-| 5 | Migration report job + export | pending | — |
+| 5 | Migration report job + export | done | `npm run report`: example-manufacturer 10 Tier-1 (validator spot-check 10/10 re-confirmed on cited evidence) + 11 Tier-2 + 0 Tier-3; open-source-abap 0 Tier-1 (honest: abapGit touches no simplification-item tables) + 2 Tier-2 (verbatim-located quotes: WWWDATA_IMPORT, BANK_OBJ_WORKL_RELEASE_LOCKS), LLM sweep 181/628 prefiltered objects, all LLM calls traced. Headline numbers verified identical between direct SQL and /api/report for both workspaces. Retirement list pure SQL. Exports: /api/report/export md+csv both tested via curl |
 | 6 | Hold-out fixture, polish, deploy | pending | — |
 
 ## Blockers
@@ -17,6 +17,11 @@ Update this file and the README status table after every phase, then commit + pu
 (none)
 
 ## Log
+
+- 2026-07-19 — Phase 6 step 1: **rules and validators are hereby FROZEN**
+  (lib/rules/rules.json @ 12 rules, lib/validators/ as committed at this
+  point). The hold-out fixture is authored only after this commit; no rule or
+  validator change is permitted in response to it.
 
 - 2026-07-19 — Phases 2+3 done. Schema (8 tables) + full seeder (traced Haiku
   pass, simulated-usage labeling, ZABAPGIT type/name collision handled) + 12
