@@ -210,12 +210,29 @@ export function extractWorkspace(inputs: ParseInput[]): ExtractResult {
             line: expr.getFirstToken().getStart().getRow(),
           });
         }
+        // TypeNames inside NEW ...( ) are instantiations — class references
+        const newObjectTypes = new Set<string>();
+        for (const newExpr of statement.findAllExpressions(Expressions.NewObject)) {
+          const typeExpr = newExpr.findFirstExpression(Expressions.TypeName);
+          if (typeExpr) {
+            const pos = typeExpr.getFirstToken().getStart();
+            newObjectTypes.add(`${pos.getRow()}:${pos.getCol()}`);
+            extracted.calls.push({
+              kind: "class",
+              target: typeExpr.concatTokens().toUpperCase(),
+              file: path,
+              line: pos.getRow(),
+            });
+          }
+        }
         for (const expr of statement.findAllExpressions(Expressions.TypeName)) {
+          const pos = expr.getFirstToken().getStart();
+          if (newObjectTypes.has(`${pos.getRow()}:${pos.getCol()}`)) continue;
           extracted.calls.push({
             kind: "interface",
             target: expr.concatTokens().toUpperCase(),
             file: path,
-            line: expr.getFirstToken().getStart().getRow(),
+            line: pos.getRow(),
           });
         }
       }

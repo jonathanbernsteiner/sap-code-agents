@@ -1,0 +1,46 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+export interface WorkspaceInfo {
+  name: string;
+  source: string;
+  simulated_usage: boolean;
+  objects: string;
+  parse_failed: string;
+  call_edges: string;
+  table_accesses: string;
+  usage_rows: string;
+  summaries: string;
+  tier1_findings: string;
+  tier2_findings: string;
+  tier3_findings: string;
+  seeded_at: string;
+}
+
+/** Shared workspace selection (persisted in localStorage) + workspace list. */
+export function useWorkspace() {
+  const [workspaces, setWorkspaces] = useState<WorkspaceInfo[]>([]);
+  const [selected, setSelectedState] = useState<string>("");
+
+  useEffect(() => {
+    fetch("/api/workspaces")
+      .then((r) => r.json())
+      .then((d) => {
+        const list: WorkspaceInfo[] = d.workspaces ?? [];
+        setWorkspaces(list);
+        const stored = localStorage.getItem("workspace");
+        if (stored && list.some((w) => w.name === stored)) setSelectedState(stored);
+        else if (list.length > 0) setSelectedState(list[0].name);
+      })
+      .catch(() => setWorkspaces([]));
+  }, []);
+
+  const setSelected = (name: string) => {
+    localStorage.setItem("workspace", name);
+    setSelectedState(name);
+  };
+
+  const current = workspaces.find((w) => w.name === selected);
+  return { workspaces, selected, setSelected, current };
+}

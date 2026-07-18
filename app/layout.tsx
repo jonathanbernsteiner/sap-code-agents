@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import AppShell from "../components/AppShell";
 
 export const metadata: Metadata = {
   title: "SAP Code Agents",
@@ -14,7 +15,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body style={{ backgroundColor: "#F6F4F1" }}>
+        <AppShell>{children}</AppShell>
+      </body>
     </html>
   );
 }

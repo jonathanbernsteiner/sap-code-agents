@@ -6,8 +6,8 @@ Update this file and the README status table after every phase, then commit + pu
 | Phase | Scope | Status | Gate evidence |
 | --- | --- | --- | --- |
 | 1 | Parser proof (abaplint over abapGit repo, ≥80% success) | done | `npm run parse-proof`: 750/750 .abap files parsed OK (100.00%, gate ≥80%), 588 objects, 0 failures; `docs/parse-failures.md` written; sample shows function/perform/class calls + table accesses with evidence lines (e.g. `E070`/`E071` select in `zcl_abapgit_cts_api.clas.abap:160`, dynamic `('DD02L')` flagged) |
-| 2 | Schema, seeding, incompatibility rules | pending | — |
-| 3 | Per-rule validators + unit tests | pending | — |
+| 2 | Schema, seeding, incompatibility rules | done | `npm run migrate`: 001_core_schema applied. `npm run seed` open-source-abap: 628 objects (0 parse-failed), 5270 edges (3628 resolved), 587 table accesses, 628 Haiku summaries + 628 traces, 0 usage rows (renders "no usage data"). example-manufacturer: 12 objects, 32 edges, 19 accesses, 9 usage rows (SIMULATED, from deterministic `npm run gen-usage`, dead objects=0), 12 summaries + traces. `npm run seed-rules`: 12 rules, every one cites a web-verified SAP Note (2220005, 2206980, 2270333, 2210569, 2265093, 2267306, 2226380, 2270544, 2270404, 2270387, 2267310) |
+| 3 | Per-rule validators + unit tests | done | `npm test`: 37/37 green (2 files) — per-rule positive + near-miss negative for all 12 Tier-1-eligible rules, statement-splitter tests (multi-line/comments/literals), fixture seeder smoke test incl. MB01 validator trip + deterministic usage.csv checks |
 | 4 | Agent loop, chat UI, benchmark | pending | — |
 | 5 | Migration report job + export | pending | — |
 | 6 | Hold-out fixture, polish, deploy | pending | — |
@@ -17,6 +17,14 @@ Update this file and the README status table after every phase, then commit + pu
 (none)
 
 ## Log
+
+- 2026-07-19 — Phases 2+3 done. Schema (8 tables) + full seeder (traced Haiku
+  pass, simulated-usage labeling, ZABAPGIT type/name collision handled) + 12
+  fixture objects (goods-movement narrative, 2 dead, enhancement, RFC stub,
+  2 custom TABL) + deterministic gen-usage + 12 web-verified rules. Validators:
+  statement splitter (comment/literal-aware) + 3 detection engines; 37 tests
+  green. Extractor improvement: NEW ...( ) instantiations recorded as class
+  references (found via failing smoke test).
 
 - 2026-07-19 — Phase 1 done. `lib/parser/extract.ts` (shared extraction: objects,
   function/perform/class/interface call refs, table accesses with evidence lines,
