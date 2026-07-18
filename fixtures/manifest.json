@@ -1,0 +1,5 @@
+{
+  "workspace": "example-manufacturer",
+  "note": "Fixture objects for Workspace B (§5). Authored in Phase 2 — EXCEPT the hold-out object, which is written only after rules and validators are frozen (Phase 6). Category values: abap | enhancement | custom_table | interface.",
+  "objects": []
+}

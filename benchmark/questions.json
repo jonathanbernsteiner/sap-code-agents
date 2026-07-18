@@ -1,0 +1,4 @@
+{
+  "note": "Benchmark set for Phase 4 acceptance (§9.2): at least 8 questions, ≥3 targeting Workspace A (open-source-abap), ≥3 targeting Workspace B (example-manufacturer). Each entry: { workspace, question, expected_behavior }.",
+  "questions": []
+}
