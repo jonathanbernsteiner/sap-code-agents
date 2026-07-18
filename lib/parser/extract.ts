@@ -101,8 +101,25 @@ export function extractWorkspace(inputs: ParseInput[]): ExtractResult {
 
   for (const obj of reg.getObjects()) {
     if (!(obj instanceof ABAPObject)) {
-      // non-ABAP artifacts (XML metadata etc.) — mark their files attached
-      for (const f of obj.getFiles()) attached.add(f.getFilename());
+      // non-ABAP artifacts (e.g. TABL definitions from .tabl.xml) — keep them
+      // as objects so table accesses / where-used can resolve against them
+      const files: string[] = [];
+      let source = "";
+      for (const f of obj.getFiles()) {
+        attached.add(f.getFilename());
+        files.push(f.getFilename());
+        source += (source ? "\n\n" : "") + (sourceByPath.get(f.getFilename()) ?? f.getRaw());
+      }
+      objects.push({
+        name: obj.getName(),
+        type: obj.getType(),
+        files,
+        parseStatus: "ok",
+        parseErrors: [],
+        source,
+        calls: [],
+        tableAccesses: [],
+      });
       continue;
     }
 

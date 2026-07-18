@@ -10,7 +10,9 @@
     "seed": "tsx --env-file=.env.local scripts/seed.ts",
     "parse-proof": "tsx --env-file=.env.local scripts/parse-proof.ts",
     "migrate": "tsx --env-file=.env.local scripts/migrate.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen-usage": "tsx --env-file=.env.local scripts/gen-usage.ts",
+    "seed-rules": "tsx --env-file=.env.local scripts/seed-rules.ts"
   },
   "dependencies": {
     "@abaplint/core": "^2.113.0",
@@ -23,6 +25,7 @@
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.1",
     "@types/node": "^24.1.0",
+    "@types/pg": "^8.20.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "eslint": "^9.32.0",
