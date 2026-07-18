@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Card from "../../components/ui/Card";
+import Markdown, { stripMarkdown } from "../../components/Markdown";
 import MermaidDiagram from "../../components/MermaidDiagram";
 import WorkspacePicker from "../../components/WorkspacePicker";
 import { useWorkspace } from "../../components/useWorkspace";
@@ -54,15 +55,35 @@ export default function ObjectsPage() {
   const [filter, setFilter] = useState("");
   const [active, setActive] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [focusConsumed, setFocusConsumed] = useState(false);
+
+  // reset selection when the user switches to a DIFFERENT workspace (not on
+  // the initial load, which must keep a ?focus= deep-link selection alive)
+  const prevWorkspace = useRef<string>("");
+  useEffect(() => {
+    if (prevWorkspace.current && prevWorkspace.current !== selected) {
+      setActive(null);
+      setDetail(null);
+    }
+    if (selected) prevWorkspace.current = selected;
+  }, [selected]);
+
+  // deep link from the top-bar search: /objects?focus=NAME
+  useEffect(() => {
+    const focus = new URLSearchParams(window.location.search).get("focus");
+    if (focus) {
+      setFilter(focus.toUpperCase());
+      setActive(focus.toUpperCase());
+    }
+    setFocusConsumed(true);
+  }, []);
 
   useEffect(() => {
-    if (!selected) return;
-    setActive(null);
-    setDetail(null);
+    if (!selected || !focusConsumed) return;
     fetch(`/api/objects?workspace=${encodeURIComponent(selected)}&q=${encodeURIComponent(filter)}`)
       .then((r) => r.json())
       .then((d) => setRows(d.objects ?? []));
-  }, [selected, filter]);
+  }, [selected, filter, focusConsumed]);
 
   useEffect(() => {
     if (!selected || !active) return;
@@ -112,7 +133,7 @@ export default function ObjectsPage() {
                 <span style={{ fontSize: 11, color: "#A49C95" }}>{o.object_type}</span>
               </div>
               <div style={{ fontSize: 12, color: "#6E6660", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {o.summary_snippet || (o.parse_status === "failed" ? "parse failed — raw source stored" : "")}
+                {stripMarkdown(o.summary_snippet || "") || (o.parse_status === "failed" ? "parse failed — raw source stored" : "")}
               </div>
               <div style={{ fontSize: 11, color: "#A49C95", marginTop: 4, display: "flex", gap: 10 }}>
                 <span>{o.inbound_refs} inbound refs</span>
@@ -153,7 +174,9 @@ export default function ObjectsPage() {
               </div>
               {detail.object.summary ? (
                 <>
-                  <p style={{ fontSize: 14, color: "#1B1817", lineHeight: 1.6, marginTop: 10 }}>{detail.object.summary}</p>
+                  <div style={{ marginTop: 10 }}>
+                    <Markdown>{detail.object.summary}</Markdown>
+                  </div>
                   <p style={{ fontSize: 11, color: "#A49C95", marginTop: 8 }}>
                     Auto-generated documentation ({detail.object.summary_model}); grounded in the stored source below.
                   </p>

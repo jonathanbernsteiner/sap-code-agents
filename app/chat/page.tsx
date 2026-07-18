@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import Card from "../../components/ui/Card";
+import Markdown from "../../components/Markdown";
 import WorkspacePicker from "../../components/WorkspacePicker";
 import { useWorkspace } from "../../components/useWorkspace";
 
@@ -131,9 +132,13 @@ export default function ChatPage() {
                     ))}
                   </div>
                 )}
-                <div style={{ fontSize: 14, color: "#1B1817", whiteSpace: "pre-wrap", lineHeight: 1.6 }}>
-                  {m.content || (busy && i === messages.length - 1 ? "…" : "")}
-                </div>
+                {m.content ? (
+                  <Markdown>{m.content}</Markdown>
+                ) : (
+                  <div style={{ fontSize: 14, color: "#A49C95" }}>
+                    {busy && i === messages.length - 1 ? "…" : ""}
+                  </div>
+                )}
               </Card>
             )}
           </div>

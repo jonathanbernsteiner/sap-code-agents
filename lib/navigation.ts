@@ -14,3 +14,8 @@ export const navItems: NavItem[] = [
   { key: "objects", label: "Objects", path: "/objects", icon: "Boxes" },
   { key: "report", label: "Migration Report", path: "/report", icon: "FileText" },
 ];
+
+// Pinned to the bottom of the icon rail.
+export const bottomNavItems: NavItem[] = [
+  { key: "settings", label: "Settings", path: "/settings", icon: "Settings" },
+];

@@ -10,6 +10,85 @@ body {
   color: #1b1817;
 }
 
+/* Model-written markdown (summaries, chat answers) */
+.md-body {
+  font-size: 14px;
+  color: #1b1817;
+  line-height: 1.6;
+}
+.md-body > *:first-child {
+  margin-top: 0;
+}
+.md-body > *:last-child {
+  margin-bottom: 0;
+}
+.md-body h1,
+.md-body h2,
+.md-body h3,
+.md-body h4 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 14px 0 6px;
+}
+.md-body p {
+  margin: 8px 0;
+}
+.md-body ul,
+.md-body ol {
+  margin: 8px 0;
+  padding-left: 22px;
+}
+.md-body li {
+  margin: 3px 0;
+}
+.md-body code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12.5px;
+  background-color: #faf8f5;
+  border: 1px solid #e8e2db;
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.md-body pre {
+  background-color: #faf8f5;
+  border: 1px solid #e8e2db;
+  border-radius: 8px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+.md-body pre code {
+  border: none;
+  background: none;
+  padding: 0;
+}
+.md-body table {
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-size: 13px;
+  display: block;
+  overflow-x: auto;
+}
+.md-body th,
+.md-body td {
+  border: 1px solid #e8e2db;
+  padding: 5px 10px;
+  text-align: left;
+}
+.md-body th {
+  background-color: #faf8f5;
+  font-weight: 600;
+}
+.md-body a {
+  color: #cc420b;
+}
+.md-body blockquote {
+  border-left: 3px solid #e8e2db;
+  margin: 8px 0;
+  padding-left: 12px;
+  color: #6e6660;
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 6px;
