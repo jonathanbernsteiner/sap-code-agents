@@ -54,7 +54,7 @@ export function splitStatements(source: string): { text: string; line: number }[
   const lines = source.split("\n");
   for (let li = 0; li < lines.length; li++) {
     line = li + 1;
-    let raw = lines[li];
+    const raw = lines[li];
     if (!inString && /^\s*\*/.test(raw)) continue; // full-line comment
     let processed = "";
     for (let i = 0; i < raw.length; i++) {
