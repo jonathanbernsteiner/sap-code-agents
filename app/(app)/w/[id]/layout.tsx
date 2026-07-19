@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import WorkspaceSwitcher from "../../../../components/WorkspaceSwitcher";
 import { useWorkspace } from "../../../../components/useWorkspace";
+import { isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../lib/source-links";
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -72,11 +73,21 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
           />
           {info?.kind === "example" && <HeaderBadge tone="accent">EXAMPLE</HeaderBadge>}
           {info?.simulated_usage && <HeaderBadge tone="accent">SIMULATED USAGE DATA</HeaderBadge>}
-          {info && info.kind !== "example" && (
-            <HeaderBadge tone="muted">
-              {info.source} · ingested {String(info.seeded_at).slice(0, 10)}
-            </HeaderBadge>
-          )}
+          {/* Source provenance — quiet secondary: repo-ingested systems link
+              to the repo (new tab), fixture systems state it as plain text */}
+          {info &&
+            (info.kind === "ingested" && isRepoUrl(info.source) ? (
+              <a
+                href={repoBaseUrl(info.source)}
+                target="_blank"
+                rel="noreferrer"
+                style={{ fontSize: 12, color: "#6E6660", textDecoration: "none", borderBottom: "1px dotted #A49C95", whiteSpace: "nowrap" }}
+              >
+                {repoDisplayName(info.source)} ↗
+              </a>
+            ) : (
+              <span style={{ fontSize: 12, color: "#A49C95", whiteSpace: "nowrap" }}>Source: fixtures</span>
+            ))}
         </div>
 
         <nav style={{ display: "flex", gap: 24, marginTop: 12 }} aria-label="System sections">

@@ -54,6 +54,16 @@ export function normalizeWorkspaceName(
   return { ok: true, name };
 }
 
+/** Branch the (single-branch) clone in `dir` is on — recorded on the
+ *  workspace so file citations can deep-link to blob/<branch>/… */
+export async function clonedBranch(dir: string): Promise<string | null> {
+  try {
+    return (await git.currentBranch({ fs, dir, fullname: false })) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 class CloneCapError extends Error {}
 
 /** http client wrapper that aborts once the byte cap is exceeded */

@@ -13,6 +13,7 @@ import { useParams, useRouter } from "next/navigation";
 import Card from "../../../../../components/ui/Card";
 import GradeBar from "../../../../../components/ui/GradeBar";
 import PipelineStages, { type StageView } from "../../../../../components/PipelineStages";
+import { buildRepoFileUrl, isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../../lib/source-links";
 
 interface Finding {
   object_name: string;
@@ -77,6 +78,7 @@ interface RunStatus {
 interface ReportData {
   workspace: string;
   source: string;
+  source_branch: string | null;
   kind: string;
   simulated_usage: boolean;
   has_usage_data: boolean;
@@ -191,6 +193,13 @@ export default function ReportTab() {
   const runActive = !!runStatus?.run && ACTIVE_STAGES.includes(runStatus.run.stage);
   const showPipeline = !!runStatus?.run && (runActive || runStatus.run.stage === "failed");
   const snap = data?.snapshot ?? null;
+  // file:line citations deep-link into the repo for ingested systems only —
+  // fixture systems have no public file URLs
+  const fileUrl = useCallback(
+    (path: string | null, line?: number | null): string | null =>
+      data?.kind === "ingested" && path ? buildRepoFileUrl(data.source, data.source_branch, path, line) : null,
+    [data?.kind, data?.source, data?.source_branch]
+  );
 
   return (
     <div style={{ padding: 24, maxWidth: 1000, display: "flex", flexDirection: "column", gap: 16 }}>
@@ -284,8 +293,20 @@ export default function ReportTab() {
               </div>
               <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 14 }}>
                 Frozen when this run finished — every number computed by SQL; Tier 3 never counted.
-                Source: <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{data.source}</span> ·{" "}
-                {data.run.objects_analyzed ?? snap.total_objects} objects analyzed · parse success {data.headline.parse_rate}
+                Source:{" "}
+                {isRepoUrl(data.source) ? (
+                  <a
+                    href={repoBaseUrl(data.source)}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ color: "#6E6660", textDecoration: "none", borderBottom: "1px dotted #A49C95" }}
+                  >
+                    {repoDisplayName(data.source)} ↗
+                  </a>
+                ) : (
+                  <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{data.source}</span>
+                )}{" "}
+                · {data.run.objects_analyzed ?? snap.total_objects} objects analyzed · parse success {data.headline.parse_rate}
               </p>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 16 }}>
@@ -400,7 +421,7 @@ export default function ReportTab() {
               {tiered(1).length} findings, grouped by incompatibility rule — the rule&apos;s explanation and
               replacement are stated once; every instance was confirmed by its validator on the cited line.
             </p>
-            <Tier1Groups findings={tiered(1)} wsPath={wsPath} />
+            <Tier1Groups findings={tiered(1)} wsPath={wsPath} fileUrl={fileUrl} />
           </Card>
 
           {/* 5 — Tier 2 grouped by object */}
@@ -412,7 +433,7 @@ export default function ReportTab() {
               {tiered(2).length} findings, grouped by object — each citation was located verbatim in the
               stored source; the interpretation is not machine-verified.
             </p>
-            <Tier2Groups findings={tiered(2)} wsPath={wsPath} />
+            <Tier2Groups findings={tiered(2)} wsPath={wsPath} fileUrl={fileUrl} />
           </Card>
 
           {/* 6 — Tier 3 collapsed */}
@@ -423,7 +444,7 @@ export default function ReportTab() {
             >
               {showTier3 ? "▾" : "▸"} Tier 3 — unverified observations ({tiered(3).length}) — collapsed, never in headline numbers
             </button>
-            {showTier3 && <div style={{ marginTop: 12 }}><FlatFindingList findings={tiered(3)} /></div>}
+            {showTier3 && <div style={{ marginTop: 12 }}><FlatFindingList findings={tiered(3)} fileUrl={fileUrl} /></div>}
           </Card>
 
           {debug && data.suppressed && (
@@ -436,7 +457,7 @@ export default function ReportTab() {
               </button>
               {showSuppressed && (
                 <div style={{ marginTop: 12 }}>
-                  <FlatFindingList findings={data.suppressed} showSuppression />
+                  <FlatFindingList findings={data.suppressed} showSuppression fileUrl={fileUrl} />
                 </div>
               )}
             </Card>
@@ -502,6 +523,8 @@ function reportStages(status: RunStatus): StageView[] {
   ];
 }
 
+type FileUrlFn = (path: string | null, line?: number | null) => string | null;
+
 function Stat({ label, value, accent }: { label: string; value: number | string; accent?: boolean }) {
   return (
     <div>
@@ -532,12 +555,39 @@ function Chip({ children }: { children: React.ReactNode }) {
   );
 }
 
-function EvidenceSnippet({ f }: { f: Finding }) {
+/** file:line citation — a quiet link into the repo when one exists (ingested
+ *  systems), plain text otherwise. Never competes with primary actions. */
+function FileRef({ file, line, url }: { file: string | null; line: number | null; url: string | null }) {
+  if (!file) return null;
+  const label = `${file}${line ? `:${line}` : ""}`;
+  if (!url) {
+    return <span style={{ fontSize: 11, fontWeight: 400, fontFamily: "JetBrains Mono, monospace", color: "#A49C95" }}>{label}</span>;
+  }
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      style={{ fontSize: 11, fontWeight: 400, fontFamily: "JetBrains Mono, monospace", color: "#6E6660", textDecoration: "none", borderBottom: "1px dotted #A49C95" }}
+    >
+      {label}
+    </a>
+  );
+}
+
+function EvidenceSnippet({ f, fileUrl }: { f: Finding; fileUrl: FileUrlFn }) {
   if (!f.evidence) return null;
   return (
-    <pre style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: 8, marginTop: 6, whiteSpace: "pre-wrap" }}>
-      {f.evidence_file ? `${f.evidence_file}:${f.evidence_line}\n` : ""}{f.evidence}
-    </pre>
+    <div style={{ marginTop: 6 }}>
+      {f.evidence_file && (
+        <div style={{ marginBottom: 2 }}>
+          <FileRef file={f.evidence_file} line={f.evidence_line} url={fileUrl(f.evidence_file, f.evidence_line)} />
+        </div>
+      )}
+      <pre style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: 8, margin: 0, whiteSpace: "pre-wrap" }}>
+        {f.evidence}
+      </pre>
+    </div>
   );
 }
 
@@ -555,7 +605,7 @@ function groupBy<T>(rows: T[], key: (r: T) => string): [string, T[]][] {
 
 /** Tier 1 — one block per rule: title, SAP Note, explanation, replacement
  *  stated once; compact instances beneath. */
-function Tier1Groups({ findings, wsPath }: { findings: Finding[]; wsPath: (tab: string, qs?: string) => string }) {
+function Tier1Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPath: (tab: string, qs?: string) => string; fileUrl: FileUrlFn }) {
   if (findings.length === 0) return <p style={{ fontSize: 13, color: "#6E6660" }}>None.</p>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -598,9 +648,7 @@ function Tier1Groups({ findings, wsPath }: { findings: Finding[]; wsPath: (tab: 
                       <Chip key={a}>{a}</Chip>
                     ))}
                     {f.evidence_file && (
-                      <span style={{ fontSize: 11, fontWeight: 400, color: "#A49C95" }}>
-                        {f.evidence_file}:{f.evidence_line}
-                      </span>
+                      <FileRef file={f.evidence_file} line={f.evidence_line} url={fileUrl(f.evidence_file, f.evidence_line)} />
                     )}
                   </div>
                   {f.evidence && (
@@ -619,7 +667,7 @@ function Tier1Groups({ findings, wsPath }: { findings: Finding[]; wsPath: (tab: 
 }
 
 /** Tier 2 — one block per object: header with chips, compact finding entries. */
-function Tier2Groups({ findings, wsPath }: { findings: Finding[]; wsPath: (tab: string, qs?: string) => string }) {
+function Tier2Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPath: (tab: string, qs?: string) => string; fileUrl: FileUrlFn }) {
   if (findings.length === 0) return <p style={{ fontSize: 13, color: "#6E6660" }}>None.</p>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -645,7 +693,7 @@ function Tier2Groups({ findings, wsPath }: { findings: Finding[]; wsPath: (tab: 
                     {f.sap_note && <span style={{ fontWeight: 400, color: "#6E6660" }}> · SAP Note {f.sap_note}</span>}
                   </div>
                   <div style={{ fontSize: 12, color: "#6E6660", marginTop: 2, whiteSpace: "pre-wrap" }}>{f.detail}</div>
-                  <EvidenceSnippet f={f} />
+                  <EvidenceSnippet f={f} fileUrl={fileUrl} />
                 </div>
               ))}
             </div>
@@ -657,7 +705,7 @@ function Tier2Groups({ findings, wsPath }: { findings: Finding[]; wsPath: (tab: 
 }
 
 /** Flat list — Tier 3 + the suppressed debug view. */
-function FlatFindingList({ findings, showSuppression }: { findings: Finding[]; showSuppression?: boolean }) {
+function FlatFindingList({ findings, showSuppression, fileUrl }: { findings: Finding[]; showSuppression?: boolean; fileUrl: FileUrlFn }) {
   if (findings.length === 0) return <p style={{ fontSize: 13, color: "#6E6660" }}>None.</p>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -669,7 +717,7 @@ function FlatFindingList({ findings, showSuppression }: { findings: Finding[]; s
             <div style={{ fontSize: 12, color: "#CC420B", marginTop: 2 }}>Suppressed: {f.suppression_reason}</div>
           )}
           <div style={{ fontSize: 12, color: "#6E6660", marginTop: 2, whiteSpace: "pre-wrap" }}>{f.detail}</div>
-          <EvidenceSnippet f={f} />
+          <EvidenceSnippet f={f} fileUrl={fileUrl} />
         </div>
       ))}
     </div>

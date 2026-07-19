@@ -50,7 +50,7 @@ function chipsFor(ws: WorkspaceInfo | undefined): string[] {
       "What does ZCL_GM_MOVEMENT_SERVICE do?",
       "Which programs handle goods movements?",
     ];
-  if (ws.name === "open-source-abap")
+  if (ws.name === "abapGit")
     return [
       "What does ZCL_ABAPGIT_PERSISTENCE_DB do?",
       "Which objects access the database directly?",

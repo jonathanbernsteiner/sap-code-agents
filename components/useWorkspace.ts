@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 export interface WorkspaceInfo {
   name: string;
   source: string;
+  /** branch recorded at ingestion (null for fixtures / older ingestions) */
+  source_branch: string | null;
   kind: "example" | "ingested";
   simulated_usage: boolean;
   objects: string;

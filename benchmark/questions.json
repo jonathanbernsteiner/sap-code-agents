@@ -3,7 +3,7 @@
   "questions": [
     {
       "id": "a1-object-doc",
-      "workspace": "open-source-abap",
+      "workspace": "abapGit",
       "question": "What does ZCL_ABAPGIT_CTS_API do?",
       "expected_behavior": {
         "must_use_tools": ["read_object"],
@@ -13,7 +13,7 @@
     },
     {
       "id": "a2-where-used",
-      "workspace": "open-source-abap",
+      "workspace": "abapGit",
       "question": "Which objects reference ZCL_ABAPGIT_TADIR, and what does it call itself?",
       "expected_behavior": {
         "must_use_tools": ["where_used"],
@@ -23,7 +23,7 @@
     },
     {
       "id": "a3-no-usage-data",
-      "workspace": "open-source-abap",
+      "workspace": "abapGit",
       "question": "How often was ZCL_ABAPGIT_REPO executed in the last 24 months?",
       "expected_behavior": {
         "must_use_tools": ["get_usage_stats"],
@@ -33,7 +33,7 @@
     },
     {
       "id": "a4-table-evidence",
-      "workspace": "open-source-abap",
+      "workspace": "abapGit",
       "question": "Does any object in this workspace read the transport request table E070? Name the object and where.",
       "expected_behavior": {
         "must_use_tools": [],

@@ -10,6 +10,7 @@
  * already sorted Tier 1 by rule, Tier 2/3 by object).
  */
 import { PRODUCT_NAME } from "../config";
+import { isRepoUrl } from "../source-links";
 import {
   gradeDistributionLine,
   retirementStatement,
@@ -33,10 +34,13 @@ function usageStatus(data: ReportData): string {
   return data.simulated_usage ? "present — SIMULATED (deterministically generated demo data)" : "present";
 }
 
-function metadataPairs(data: ReportData): [string, string][] {
+function metadataPairs(data: ReportData, opts: { mdLinks?: boolean } = {}): [string, string][] {
+  // provenance: repo URLs become links in Markdown (plain URLs elsewhere);
+  // fixture markers ("fixtures", "abapgit-cache") stay plain text
+  const source = opts.mdLinks && isRepoUrl(data.source) ? `<${data.source}>` : data.source;
   return [
     ["System", data.workspace],
-    ["Source", data.source],
+    ["Source", source],
     ["Generated at", data.run ? new Date(data.run.finished_at).toISOString() : "no report run recorded"],
     ["Report run ID", data.run?.id ?? "n/a"],
     ["Objects analyzed", String(data.run?.objects_analyzed ?? data.headline.total_objects)],
@@ -206,7 +210,7 @@ ${data.simulated_usage ? `\n> **Note:** usage statistics in this system are **SI
 
 | Field | Value |
 | --- | --- |
-${metadataPairs(data)
+${metadataPairs(data, { mdLinks: true })
   .map(([k, v]) => `| ${k} | ${v} |`)
   .join("\n")}
 

@@ -14,7 +14,7 @@ export const navItems: NavItem[] = [
   // (last-active workspace's Overview; Connections when none exists) — see
   // Sidebar.tsx. The "/w" path makes the generic active-state and top-bar
   // title rules cover every workspace tab route.
-  { key: "workspace", label: "System", path: "/w", icon: "LayoutDashboard" },
+  { key: "workspace", label: "System", path: "/w", icon: "Server" },
   { key: "chat", label: "Chat", path: "/chat", icon: "MessageSquare" },
   { key: "connections", label: "Connections", path: "/connections", icon: "Plug" },
   // Settings is the pinned gear in the sidebar footer (see Sidebar.tsx).

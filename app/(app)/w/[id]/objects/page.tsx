@@ -6,6 +6,7 @@ import Card from "../../../../../components/ui/Card";
 import GradeBadge, { type Grade } from "../../../../../components/ui/GradeBadge";
 import Markdown, { stripMarkdown } from "../../../../../components/Markdown";
 import MermaidDiagram from "../../../../../components/MermaidDiagram";
+import { buildRepoFileUrl } from "../../../../../lib/source-links";
 
 interface ObjectRow {
   name: string;
@@ -47,6 +48,8 @@ interface Detail {
     summary_model: string | null;
     source: string;
   };
+  /** provenance — file:line citations link into the repo for ingested systems */
+  workspace: { kind: string; source: string | null; source_branch: string | null } | null;
   grade: Grade;
   process_areas: string[];
   usage: { call_count_24m: string; last_executed: string | null; simulated: boolean } | null;
@@ -249,9 +252,20 @@ export default function ObjectsTab() {
                       </div>
                       <div style={{ fontSize: 13, color: "#6E6660", marginTop: 2 }}>{f.detail}</div>
                       {f.evidence && (
-                        <pre style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: 8, marginTop: 6, whiteSpace: "pre-wrap" }}>
-                          {f.evidence_file}:{f.evidence_line} {f.evidence}
-                        </pre>
+                        <div style={{ marginTop: 6 }}>
+                          {f.evidence_file && (
+                            <div style={{ marginBottom: 2 }}>
+                              <CitationRef
+                                file={f.evidence_file}
+                                line={f.evidence_line}
+                                workspace={detail.workspace}
+                              />
+                            </div>
+                          )}
+                          <pre style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: 8, margin: 0, whiteSpace: "pre-wrap" }}>
+                            {f.evidence}
+                          </pre>
+                        </div>
                       )}
                       {/* CO-04: display-only remediation — Tier-1 renders the
                           rule's seeded replacement, Tier-2 is expert-review */}
@@ -284,7 +298,12 @@ export default function ObjectsTab() {
             )}
 
             <Card>
-              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 10 }}>Source</h3>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
+                <h3 style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>Source</h3>
+                {detail.object.files.map((file) => (
+                  <CitationRef key={file} file={file} line={null} workspace={detail.workspace} />
+                ))}
+              </div>
               <pre style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 8, padding: 12, overflowX: "auto", maxHeight: 480 }}>
                 {detail.object.source.slice(0, 40000)}
               </pre>
@@ -293,6 +312,37 @@ export default function ObjectsTab() {
         )}
       </div>
     </div>
+  );
+}
+
+/** file:line citation — quiet link to the file on the repo host (with line
+ *  anchor) for repo-ingested systems; plain text for fixture systems. */
+function CitationRef({
+  file,
+  line,
+  workspace,
+}: {
+  file: string;
+  line: number | null;
+  workspace: Detail["workspace"];
+}) {
+  const url =
+    workspace?.kind === "ingested"
+      ? buildRepoFileUrl(workspace.source, workspace.source_branch, file, line)
+      : null;
+  const label = `${file}${line ? `:${line}` : ""}`;
+  if (!url) {
+    return <span style={{ fontSize: 11, fontFamily: "JetBrains Mono, monospace", color: "#A49C95" }}>{label}</span>;
+  }
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      style={{ fontSize: 11, fontFamily: "JetBrains Mono, monospace", color: "#6E6660", textDecoration: "none", borderBottom: "1px dotted #A49C95" }}
+    >
+      {label}
+    </a>
   );
 }
 

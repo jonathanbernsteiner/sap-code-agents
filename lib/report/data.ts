@@ -61,6 +61,8 @@ export interface RetirementRow {
 export interface ReportData {
   workspace: string;
   source: string;
+  /** branch recorded at ingestion (null for fixtures / older ingestions) */
+  source_branch: string | null;
   kind: string;
   simulated_usage: boolean;
   has_usage_data: boolean;
@@ -92,10 +94,15 @@ export async function getReportData(
   workspaceName: string,
   opts: { includeSuppressed?: boolean } = {}
 ): Promise<ReportData | null> {
-  const [ws] = await query<{ id: string; source: string; kind: string; simulated_usage: boolean }>(
-    `select id, source, kind, simulated_usage from workspaces where name = $1`,
-    [workspaceName]
-  );
+  const [ws] = await query<{
+    id: string;
+    source: string;
+    source_branch: string | null;
+    kind: string;
+    simulated_usage: boolean;
+  }>(`select id, source, source_branch, kind, simulated_usage from workspaces where name = $1`, [
+    workspaceName,
+  ]);
   if (!ws) return null;
 
   const [run] = await query<{
@@ -189,6 +196,7 @@ export async function getReportData(
   const data: ReportData = {
     workspace: workspaceName,
     source: ws.source,
+    source_branch: ws.source_branch,
     kind: ws.kind,
     simulated_usage: ws.simulated_usage,
     has_usage_data: Number(headline.usage_rows) > 0,

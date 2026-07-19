@@ -22,6 +22,11 @@ export async function GET(req: NextRequest) {
   const ws = await resolveWorkspaceForCompany(workspace, auth.companyId);
   if (!ws) return Response.json({ error: "workspace not found" }, { status: 404 });
   const wsId = ws.id;
+  // provenance for file:line deep links — null source_branch falls back to HEAD
+  const [wsSource] = await query<{ source: string; source_branch: string | null }>(
+    `select source, source_branch from workspaces where id = $1`,
+    [wsId]
+  );
 
   const objects = await query<{ id: string; [k: string]: unknown }>(
     `select id, name, object_type, category, files, parse_status, parse_errors,
@@ -72,6 +77,11 @@ export async function GET(req: NextRequest) {
 
   return Response.json({
     object: obj,
+    workspace: {
+      kind: ws.kind,
+      source: wsSource?.source ?? null,
+      source_branch: wsSource?.source_branch ?? null,
+    },
     grade: gradeRow?.grade ?? null,
     process_areas: processAreas.map((p) => p.process_area),
     usage: usage ?? null,

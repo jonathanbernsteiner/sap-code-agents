@@ -47,6 +47,41 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~21:45 — **Connections redesign + source provenance links +
+  abapGit rename.**
+  (1) Connections: Connect card now leads with source-type tiles — "Git
+  repository" (selected; URL + optional name + Ingest form beneath) and
+  "SAP system — RFC extractor" (disabled, Planned badge: "Direct extraction
+  from a live SAP system plugs in here; downstream ingestion is identical.").
+  Headings kept from the terminology pass ("Connect a system"/"Connected
+  systems"; the old "Currently: …" sub-copy is superseded by the tiles).
+  Connected-system cards: git-branch icon, badges only where true (fixtures
+  keep EXAMPLE + SIMULATED USAGE; repo-ingested get a "github.com/… ·
+  ingested <date>" subtitle instead), whole card clickable → that system's
+  Overview (hover accent border), kebab ⋯ menu (Open / Re-ingest / Delete
+  w/ confirm, cascade per CO-03; examples Open-only). Name placeholder
+  "system name (optional)" (also via terminology pass).
+  (2) Provenance: new `lib/source-links.ts` (isRepoUrl / repoDisplayName /
+  buildRepoFileUrl → blob/<branch>/<path>#L<line>) + migration 011
+  `workspaces.source_branch` recorded at ingestion (isomorphic-git
+  currentBranch; abap2xlsx backfilled 'main' per GitHub API; null → HEAD
+  fallback). Workspace header shows a quiet "github.com/… ↗" link (new
+  tab) for repo-ingested systems, "Source: fixtures" text otherwise;
+  report run snapshot links the source; MD export autolinks it (CSV stays
+  plain); finding citations (report Tier 1/2/3 + suppressed debug, object
+  detail findings + Source-card file list) deep-link file:line to the repo
+  for ingested systems only — all links quiet/secondary (dotted underline,
+  muted colors).
+  (3) Example workspace renamed `open-source-abap` → `abapGit` (DB row +
+  README seed command/description, AUTOPILOT gate text, benchmark
+  questions.json workspaces, chat example chips; historical log entries
+  untouched). Sidebar tooltip stacking fix verified already in (b2f6bbe).
+  Gates: tsc clean · tests 75/75 (6 new source-link unit tests) · lint
+  clean · isolated build green · migration 011 applied · **golden 17/17**
+  · smoke: MD Source autolink for abap2xlsx (branch main), plain
+  "abapgit-cache" for the fixture, `abapGit` resolves post-rename
+  (tier2=1 intact).
+
 - 2026-07-19 ~21:25 — **Terminology: "workspace" → "system" (UI copy only).**
   Routes (/w, /connections), DB tables/columns, API param names, code
   identifiers and the agent layer (incl. the "[not in workspace]" diagram/

@@ -82,7 +82,7 @@ written to `docs/parse-failures.md`. Record the exact rate in `PROGRESS.md`.
   forced to 0.
 - Research real S/4HANA simplification items (web) and seed the incompatibility
   rules table; every rule cites its source (SAP note number / simplification item).
-**Gate:** `npm run seed` succeeds for BOTH workspaces (`open-source-abap` from the
+**Gate:** `npm run seed` succeeds for BOTH workspaces (`abapGit` from the
 abapGit repo, `example-manufacturer` from fixtures); sanity SQL shows plausible
 non-zero counts for objects/edges/accesses in both; parse-success summary printed;
 summaries + traces present. Record counts in `PROGRESS.md`.

@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
   if (auth instanceof Response) return auth;
   const rows = await query(
-    `select w.name, w.source, w.kind, w.simulated_usage, w.seeded_at,
+    `select w.name, w.source, w.kind, w.simulated_usage, w.seeded_at, w.source_branch,
             (w.kind = 'example') as is_example,
             (select count(*) from objects o where o.workspace_id = w.id) as objects,
             (select count(*) from objects o where o.workspace_id = w.id and o.parse_status = 'failed') as parse_failed,

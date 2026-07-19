@@ -30,7 +30,7 @@ npm install
 cp .env.example .env.local     # fill in keys — see .env.example comments
 npm run migrate                # apply lib/db/migrations/*.sql (tracked in schema_migrations)
 npm run seed-rules             # upsert the S/4HANA incompatibility rules (lib/rules/rules.json)
-npm run seed -- --workspace open-source-abap --source https://github.com/abapGit/abapGit
+npm run seed -- --workspace abapGit --source https://github.com/abapGit/abapGit
 npm run gen-usage              # regenerate fixtures/usage.csv (deterministic, fixed seed)
 npm run seed -- --workspace example-manufacturer --source fixtures
 npm run report                 # migration report batch job (both workspaces)
@@ -112,7 +112,7 @@ npm run seed -- --workspace <name> --source <git-url-or-local-path>
 
 Shipped workspaces:
 
-- **open-source-abap** — the real [abapGit](https://github.com/abapGit/abapGit)
+- **abapGit** — the real [abapGit](https://github.com/abapGit/abapGit)
   repository (~1,900 files); no usage data (that state renders as
   "no usage data available").
 - **example-manufacturer** — synthetic fixtures in [/fixtures](fixtures/) with a

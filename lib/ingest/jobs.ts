@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { query } from "../db/client";
 import { extractWorkspace, type ParseInput } from "../parser/extract";
-import { cloneRepo, listSourceFiles, normalizeWorkspaceName, validateGitUrl, workspaceNameForUrl } from "./git";
+import { clonedBranch, cloneRepo, listSourceFiles, normalizeWorkspaceName, validateGitUrl, workspaceNameForUrl } from "./git";
 import { insertWorkspaceGraph, planSummaryIds, summarizeStoredObjects, SUMMARY_CAP } from "./pipeline";
 
 export const MAX_ABAP_FILES = 3000;
@@ -164,6 +164,8 @@ async function runIngestPhase(job: IngestionJob): Promise<void> {
   try {
     await update(job.id, { status: "cloning" });
     await cloneRepo(job.git_url, dir);
+    // default branch of the single-branch clone — powers file:line deep links
+    const sourceBranch = await clonedBranch(dir);
 
     const files = listSourceFiles(dir);
     // Emit the file count before the cap checks: the fetch stage's done
@@ -225,8 +227,8 @@ async function runIngestPhase(job: IngestionJob): Promise<void> {
     }
     if (wsName !== job.workspace_name) await update(job.id, { workspace_name: wsName });
     const [ws] = await query<{ id: string }>(
-      `insert into workspaces (name, source, kind, company_id) values ($1, $2, 'ingested', $3) returning id`,
-      [wsName, job.git_url, job.company_id]
+      `insert into workspaces (name, source, kind, company_id, source_branch) values ($1, $2, 'ingested', $3, $4) returning id`,
+      [wsName, job.git_url, job.company_id, sourceBranch]
     );
     createdWorkspaceId = ws.id;
     const { index, edgeCount } = await insertWorkspaceGraph(ws.id, result, new Map());
