@@ -13,7 +13,7 @@ import {
   type ReportData,
   type ReportFindingRow,
 } from "./data";
-import { categoryLabel } from "./render";
+import { categoryLabel, methodologyParagraphs } from "./render";
 
 const INK = "#1B1817";
 const MUTED = "#6E6660";
@@ -236,15 +236,38 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
       }
       for (const [ruleId, list] of groups) {
         const first = list[0];
+        const noteLine = [
+          first.sap_note ? `SAP Note ${first.sap_note}${first.source_url ? ` (${first.source_url}), verified` : ""}` : null,
+          first.simplification_item ?? null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
         h3(
           doc,
           `${first.rule_title ?? ruleId} · ${list.length} finding${list.length === 1 ? "" : "s"}`,
-          first.sap_note ? `SAP Note ${first.sap_note}${first.source_url ? ` (${first.source_url}), verified` : ""}` : undefined
+          noteLine || undefined
         );
         if (first.rule_description) para(doc, first.rule_description, { size: 9 });
+        // CO-07: primary source, quoted verbatim with the page-anchored link
+        if (first.source_excerpt) {
+          doc.moveDown(0.3);
+          para(doc, `"${first.source_excerpt}"`, { size: 8.5, color: MUTED, indent: 14 });
+          para(
+            doc,
+            `— Simplification List for SAP S/4HANA 2023, verbatim${first.excerpt_source_url ? ` · ${first.excerpt_source_url}` : ""}`,
+            { size: 7.5, color: FAINT, indent: 14 }
+          );
+        }
         if (first.replacement) {
           doc.moveDown(0.2);
           para(doc, `Replacement: ${first.replacement}`, { size: 9, color: ACCENT });
+        }
+        if (first.remediation_effort) {
+          doc.moveDown(0.15);
+          para(doc, `Remediation effort (seeded band): ${first.remediation_effort}${first.effort_rationale ? ` — ${first.effort_rationale}` : ""}`, {
+            size: 8.5,
+            color: MUTED,
+          });
         }
         doc.moveDown(0.4);
         for (const f of list) {
@@ -303,6 +326,15 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
         doc.moveDown(0.2);
         evidence(doc, f);
       }
+    }
+
+    // ---- methodology & data provenance ----
+    h2(doc, "Methodology & data provenance");
+    for (const p of methodologyParagraphs(data)) {
+      ensureRoom(doc, 40);
+      doc.font("Helvetica-Bold").fontSize(9).fillColor(INK).text(`${p.heading}. `, { continued: true });
+      doc.font("Helvetica").fontSize(9).fillColor(INK).text(p.text);
+      doc.moveDown(0.4);
     }
 
     // ---- footer: page numbers ----

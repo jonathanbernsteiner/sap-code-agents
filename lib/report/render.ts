@@ -29,6 +29,9 @@ export function categoryLabel(category: string | null): string {
   return CATEGORY_LABELS[category ?? ""] ?? category ?? "Uncategorized";
 }
 
+export { methodologyParagraphs, SIMPL_LIST_URL } from "./methodology";
+import { methodologyParagraphs } from "./methodology";
+
 function usageStatus(data: ReportData): string {
   if (!data.has_usage_data) return "none available";
   return data.simulated_usage ? "present — SIMULATED (deterministically generated demo data)" : "present";
@@ -100,9 +103,19 @@ function tier1Section(rows: ReportFindingRow[]): string | null {
           : ` — SAP Note ${first.sap_note}`
         : "";
       const header = `### ${first.rule_title ?? ruleId}${note} · ${list.length} finding${list.length === 1 ? "" : "s"}`;
+      const simplItem = first.simplification_item
+        ? `Simplification item: ${first.simplification_item}${first.verified_release ? ` (verified against the ${first.verified_release} documentation set)` : ""}\n\n`
+        : "";
       const explanation = first.rule_description ? `${first.rule_description}\n\n` : "";
+      // CO-07: the primary source, quoted verbatim with its page-anchored link
+      const sourceQuote = first.source_excerpt
+        ? `> Source (Simplification List, verbatim${first.excerpt_source_url ? `, ${first.excerpt_source_url}` : ""}):\n> "${first.source_excerpt}"\n\n`
+        : "";
+      const effort = first.remediation_effort
+        ? `Remediation effort (seeded band): ${first.remediation_effort}${first.effort_rationale ? ` — ${first.effort_rationale}` : ""}\n\n`
+        : "";
       const replacement = first.replacement ? `Replacement: ${first.replacement}\n\n` : "";
-      return `${header}\n\n${explanation}${replacement}${list.map(instanceLine).join("")}`;
+      return `${header}\n\n${simplItem}${explanation}${sourceQuote}${replacement}${effort}${list.map(instanceLine).join("")}`;
     })
     .join("\n");
   return (
@@ -207,6 +220,10 @@ export function renderMarkdown(data: ReportData): string {
     tier1Section(byTier(1)),
     tier2Section(byTier(2)),
     tier3Section(byTier(3)),
+    `## Methodology & data provenance\n\n` +
+      methodologyParagraphs(data)
+        .map((p) => `**${p.heading}.** ${p.text}`)
+        .join("\n\n"),
   ].filter(Boolean);
 
   return `# S/4HANA migration report — ${data.workspace}

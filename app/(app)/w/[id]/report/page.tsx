@@ -16,6 +16,7 @@ import DataTable from "../../../../../components/ui/DataTable";
 import GradeBar from "../../../../../components/ui/GradeBar";
 import PipelineStages, { type StageView } from "../../../../../components/PipelineStages";
 import { buildRepoFileUrl, isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../../lib/source-links";
+import { methodologyParagraphs } from "../../../../../lib/report/methodology";
 
 interface Finding {
   object_name: string;
@@ -37,6 +38,12 @@ interface Finding {
   replacement: string | null;
   rule_title: string | null;
   rule_description: string | null;
+  rule_severity: string | null;
+  remediation_effort: string | null;
+  effort_rationale: string | null;
+  verified_release: string | null;
+  source_excerpt: string | null;
+  excerpt_source_url: string | null;
   process_areas: string[] | null;
   extra_evidence: { file: string | null; line: number | null; evidence: string | null }[] | null;
 }
@@ -483,6 +490,25 @@ export default function ReportTab() {
             </Card>
           )}
 
+          {/* methodology & data provenance — same text as the MD/PDF exports */}
+          <Card>
+            <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Methodology &amp; data provenance</h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {methodologyParagraphs(data).map((p) => (
+                <p key={p.heading} style={{ fontSize: 12.5, color: "#6E6660", lineHeight: 1.6, margin: 0 }}>
+                  <span style={{ fontWeight: 600, color: "#1B1817" }}>{p.heading}.</span> {p.text}
+                </p>
+              ))}
+            </div>
+            <p style={{ fontSize: 12, color: "#A49C95", marginTop: 10, marginBottom: 0 }}>
+              The full rule set is inspectable in the{" "}
+              <Link href="/rules" style={{ color: "#CC420B", fontWeight: 600, textDecoration: "none" }}>
+                S/4HANA rule catalog
+              </Link>
+              .
+            </p>
+          </Card>
+
           {/* 8 — run history */}
           {(runStatus?.history?.length ?? 0) > 0 && (
             <Card>
@@ -664,9 +690,44 @@ function Tier1Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPat
               <Link href={`/rules#${encodeURIComponent(ruleId)}`} style={{ fontSize: 12, fontWeight: 400, color: "#6E6660", textDecoration: "none", borderBottom: "1px dotted #A49C95" }}>
                 view rule
               </Link>
+              {first.rule_severity === "high" && (
+                <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "1px 7px", verticalAlign: "middle" }}>
+                  severity high
+                </span>
+              )}
+              {first.remediation_effort && (
+                <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 600, color: "#6E6660", backgroundColor: "#F0EDE8", borderRadius: 6, padding: "1px 7px", verticalAlign: "middle" }}>
+                  effort {first.remediation_effort}
+                </span>
+              )}
             </div>
+            {first.simplification_item && (
+              <div style={{ fontSize: 11.5, color: "#A49C95", marginTop: 2 }}>
+                Simplification item: {first.simplification_item}
+                {first.verified_release ? ` · verified against the ${first.verified_release} documentation set` : ""}
+              </div>
+            )}
             {first.rule_description && (
               <p style={{ fontSize: 12.5, color: "#6E6660", marginTop: 4, marginBottom: 0 }}>{first.rule_description}</p>
+            )}
+            {/* CO-07: primary source, quoted verbatim, page-anchored public link */}
+            {first.source_excerpt && (
+              <blockquote style={{ borderLeft: "3px solid #E8E2DB", margin: "8px 0 0 0", padding: "2px 0 2px 12px" }}>
+                <p style={{ fontSize: 12, color: "#6E6660", fontStyle: "italic", lineHeight: 1.55, margin: 0 }}>
+                  “{first.source_excerpt}”
+                </p>
+                <div style={{ fontSize: 11, color: "#A49C95", marginTop: 3 }}>
+                  — Simplification List for SAP S/4HANA 2023, quoted verbatim
+                  {first.excerpt_source_url && (
+                    <>
+                      {" · "}
+                      <a href={first.excerpt_source_url} target="_blank" rel="noreferrer" style={{ color: "#CC420B", fontWeight: 600, textDecoration: "none" }}>
+                        p.{first.excerpt_source_url.split("#page=")[1]} ↗
+                      </a>
+                    </>
+                  )}
+                </div>
+              </blockquote>
             )}
             {first.replacement && (
               <div style={{ fontSize: 12, color: "#1B1817", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "6px 10px", marginTop: 6, display: "inline-block" }}>

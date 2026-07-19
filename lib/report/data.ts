@@ -46,6 +46,14 @@ export interface ReportFindingRow {
    *  state title/explanation/replacement once */
   rule_title: string | null;
   rule_description: string | null;
+  /** CO-07 source layer (verified rules only): severity, effort band, and the
+   *  verbatim Simplification List excerpt with its page-anchored public URL */
+  rule_severity: string | null;
+  remediation_effort: string | null;
+  effort_rationale: string | null;
+  verified_release: string | null;
+  source_excerpt: string | null;
+  excerpt_source_url: string | null;
   /** CO-05: the finding's object's process areas (derived, may be empty) */
   process_areas: string[] | null;
   /** CO-08: further citations of the same root cause (merged findings) */
@@ -145,6 +153,12 @@ export async function getReportData(
             r.replacement,
             r.title as rule_title,
             r.description as rule_description,
+            r.severity as rule_severity,
+            r.remediation_effort,
+            r.effort_rationale,
+            r.verified_release,
+            case when r.source_status = 'verified' then r.source_excerpt else null end as source_excerpt,
+            case when r.source_status = 'verified' then r.excerpt_source_url else null end as excerpt_source_url,
             (select array_agg(pa.process_area order by pa.process_area)
              from object_process_areas pa where pa.object_id = o.id) as process_areas
      from findings f
