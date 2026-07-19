@@ -175,34 +175,6 @@ export async function getReportData(
   ]);
   if (!ws) return null;
 
-  const [run] = await query<{
-    id: string;
-    finished_at: string;
-    objects_analyzed: number | null;
-    executive_summary: string | null;
-    snapshot: RunSnapshot | null;
-  }>(
-    `select id, finished_at, objects_analyzed, executive_summary, snapshot from report_runs
-     where workspace_id = $1 and finished_at is not null
-     order by finished_at desc limit 1`,
-    [ws.id]
-  );
-
-  const [headline] = await query<{
-    tier1: string; tier2: string; tier3: string; affected: string;
-    total: string; parse_ok: string; usage_rows: string;
-  }>(
-    `select
-       (select count(*) from findings where workspace_id = $1 and tier = 1 and not suppressed) as tier1,
-       (select count(*) from findings where workspace_id = $1 and tier = 2 and not suppressed) as tier2,
-       (select count(*) from findings where workspace_id = $1 and tier = 3 and not suppressed) as tier3,
-       (select count(distinct object_id) from findings where workspace_id = $1 and tier in (1,2) and not suppressed) as affected,
-       (select count(*) from objects where workspace_id = $1) as total,
-       (select count(*) from objects where workspace_id = $1 and parse_status = 'ok') as parse_ok,
-       (select count(*) from usage_stats where workspace_id = $1) as usage_rows`,
-    [ws.id]
-  );
-
   const findingColumns = `
      select o.name as object_name, o.object_type, o.category, f.rule_id, f.tier, f.title, f.detail,
             f.evidence_file, f.evidence_line, f.evidence, f.validator, f.validator_passed,
@@ -225,58 +197,98 @@ export async function getReportData(
      join objects o on o.id = f.object_id
      left join incompatibility_rules r on r.id = f.rule_id`;
 
-  // Tier 1 renders grouped by rule, Tier 2/3 grouped by object — the row
-  // order IS the display/export order.
-  const findings = await query<ReportFindingRow>(
-    `${findingColumns}
-     where f.workspace_id = $1 and not f.suppressed
-     order by f.tier,
-              case when f.tier = 1 then f.rule_id end nulls last,
-              o.name, f.evidence_line nulls last`,
-    [ws.id]
-  );
-
-  const retirement = await query<RetirementRow>(
-    `select o.name, o.object_type, u.call_count_24m, u.last_executed, u.simulated
-     from usage_stats u join objects o on o.id = u.object_id
-     where u.workspace_id = $1 and u.call_count_24m = 0
-       and not exists (select 1 from call_edges e
-                       where e.workspace_id = $1 and e.callee_id = o.id and e.caller_id <> o.id)
-     order by o.name`,
-    [ws.id]
-  );
-
-  // CO-09 — object inventory with disposition (pure SQL over the views)
-  const inventory = await query<InventoryRow>(
-    `select o.name, o.object_type, o.category,
-            (select array_agg(pa.process_area order by pa.process_area)
-             from object_process_areas pa where pa.object_id = o.id) as process_areas,
-            d.grade, d.disposition, coalesce(d.is_retirement_candidate, false) as is_retirement_candidate,
-            (select count(*) from findings f where f.object_id = o.id and f.tier = 1 and not f.suppressed)::int as tier1_n,
-            (select count(*) from findings f where f.object_id = o.id and f.tier = 2 and not f.suppressed)::int as tier2_n,
-            u.call_count_24m, u.simulated as usage_simulated,
-            (select count(*) from call_edges e
-             where e.workspace_id = $1 and e.callee_id = o.id and e.caller_id <> o.id)::int as inbound_refs
-     from objects o
-     left join object_dispositions d on d.object_id = o.id
-     left join usage_stats u on u.object_id = o.id
-     where o.workspace_id = $1
-     order by case d.disposition
-                when 'retire' then 0 when 'redesign' then 1 when 'adapt' then 2
-                when 'review' then 3 when 'keep' then 4 else 5 end,
-              o.name`,
-    [ws.id]
-  );
-
-  const [net] = await query<{ tier1: string; tier2: string }>(
-    `select
-       count(*) filter (where f.tier = 1)::int as tier1,
-       count(*) filter (where f.tier = 2)::int as tier2
-     from findings f
-     join object_dispositions d on d.object_id = f.object_id
-     where f.workspace_id = $1 and not f.suppressed and d.disposition = 'retire'`,
-    [ws.id]
-  );
+  // Every section below depends only on ws.id — one parallel batch instead of
+  // six-plus sequential round-trips (this feeds the report page AND all three
+  // exports). Row content and ordering are unchanged.
+  const [runRows, headlineRows, findings, retirement, inventory, netRows, suppressedRows] =
+    await Promise.all([
+      query<{
+        id: string;
+        finished_at: string;
+        objects_analyzed: number | null;
+        executive_summary: string | null;
+        snapshot: RunSnapshot | null;
+      }>(
+        `select id, finished_at, objects_analyzed, executive_summary, snapshot from report_runs
+         where workspace_id = $1 and finished_at is not null
+         order by finished_at desc limit 1`,
+        [ws.id]
+      ),
+      query<{
+        tier1: string; tier2: string; tier3: string; affected: string;
+        total: string; parse_ok: string; usage_rows: string;
+      }>(
+        `select
+           (select count(*) from findings where workspace_id = $1 and tier = 1 and not suppressed) as tier1,
+           (select count(*) from findings where workspace_id = $1 and tier = 2 and not suppressed) as tier2,
+           (select count(*) from findings where workspace_id = $1 and tier = 3 and not suppressed) as tier3,
+           (select count(distinct object_id) from findings where workspace_id = $1 and tier in (1,2) and not suppressed) as affected,
+           (select count(*) from objects where workspace_id = $1) as total,
+           (select count(*) from objects where workspace_id = $1 and parse_status = 'ok') as parse_ok,
+           (select count(*) from usage_stats where workspace_id = $1) as usage_rows`,
+        [ws.id]
+      ),
+      // Tier 1 renders grouped by rule, Tier 2/3 grouped by object — the row
+      // order IS the display/export order.
+      query<ReportFindingRow>(
+        `${findingColumns}
+         where f.workspace_id = $1 and not f.suppressed
+         order by f.tier,
+                  case when f.tier = 1 then f.rule_id end nulls last,
+                  o.name, f.evidence_line nulls last`,
+        [ws.id]
+      ),
+      query<RetirementRow>(
+        `select o.name, o.object_type, u.call_count_24m, u.last_executed, u.simulated
+         from usage_stats u join objects o on o.id = u.object_id
+         where u.workspace_id = $1 and u.call_count_24m = 0
+           and not exists (select 1 from call_edges e
+                           where e.workspace_id = $1 and e.callee_id = o.id and e.caller_id <> o.id)
+         order by o.name`,
+        [ws.id]
+      ),
+      // CO-09 — object inventory with disposition (pure SQL over the views)
+      query<InventoryRow>(
+        `select o.name, o.object_type, o.category,
+                (select array_agg(pa.process_area order by pa.process_area)
+                 from object_process_areas pa where pa.object_id = o.id) as process_areas,
+                d.grade, d.disposition, coalesce(d.is_retirement_candidate, false) as is_retirement_candidate,
+                (select count(*) from findings f where f.object_id = o.id and f.tier = 1 and not f.suppressed)::int as tier1_n,
+                (select count(*) from findings f where f.object_id = o.id and f.tier = 2 and not f.suppressed)::int as tier2_n,
+                u.call_count_24m, u.simulated as usage_simulated,
+                (select count(*) from call_edges e
+                 where e.workspace_id = $1 and e.callee_id = o.id and e.caller_id <> o.id)::int as inbound_refs
+         from objects o
+         left join object_dispositions d on d.object_id = o.id
+         left join usage_stats u on u.object_id = o.id
+         where o.workspace_id = $1
+         order by case d.disposition
+                    when 'retire' then 0 when 'redesign' then 1 when 'adapt' then 2
+                    when 'review' then 3 when 'keep' then 4 else 5 end,
+                  o.name`,
+        [ws.id]
+      ),
+      query<{ tier1: string; tier2: string }>(
+        `select
+           count(*) filter (where f.tier = 1)::int as tier1,
+           count(*) filter (where f.tier = 2)::int as tier2
+         from findings f
+         join object_dispositions d on d.object_id = f.object_id
+         where f.workspace_id = $1 and not f.suppressed and d.disposition = 'retire'`,
+        [ws.id]
+      ),
+      opts.includeSuppressed
+        ? query<ReportFindingRow>(
+            `${findingColumns}
+             where f.workspace_id = $1 and f.suppressed
+             order by o.name, f.evidence_line`,
+            [ws.id]
+          )
+        : Promise.resolve(null),
+    ]);
+  const [run] = runRows;
+  const [headline] = headlineRows;
+  const [net] = netRows;
 
   // Frozen per-run values; for pre-restructure runs without them, recompute
   // with the same SQL / deterministic template (findings only exist for the
@@ -328,14 +340,7 @@ export async function getReportData(
     recommended_actions: run ? buildRecommendedActions(inventory, { tier1: Number(net.tier1), tier2: Number(net.tier2) }) : null,
   };
 
-  if (opts.includeSuppressed) {
-    data.suppressed = await query<ReportFindingRow>(
-      `${findingColumns}
-       where f.workspace_id = $1 and f.suppressed
-       order by o.name, f.evidence_line`,
-      [ws.id]
-    );
-  }
+  if (suppressedRows) data.suppressed = suppressedRows;
   return data;
 }
 

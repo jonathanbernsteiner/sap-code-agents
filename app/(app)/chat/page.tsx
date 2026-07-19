@@ -356,7 +356,6 @@ export default function ChatPage() {
       <ChatSidebar
         workspaces={workspaces}
         selected={selected}
-        current={current}
         onSelectWorkspace={switchWorkspace}
         sessions={sessions}
         activeSessionId={activeSessionId}

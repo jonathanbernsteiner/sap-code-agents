@@ -13,8 +13,10 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
   if (auth instanceof Response) return auth;
-  const rows = await query(
-    `select w.name, w.source, w.kind, w.simulated_usage, w.seeded_at, w.source_branch,
+  // Both lists depend only on the company — fetch them in parallel.
+  const [rows, pendingJobs] = await Promise.all([
+    query(
+      `select w.name, w.source, w.kind, w.simulated_usage, w.seeded_at, w.source_branch,
             (w.kind = 'example') as is_example,
             (select count(*) from objects o where o.workspace_id = w.id) as objects,
             (select count(*) from objects o where o.workspace_id = w.id and o.parse_status = 'failed') as parse_failed,
@@ -46,14 +48,13 @@ export async function GET(req: NextRequest) {
      from workspaces w
      where w.kind = 'example' or w.company_id = $1
      order by w.name`,
-    [auth.companyId]
-  );
-
-  // Ingestions that have no workspace row (yet): a fresh source being cloned/
-  // parsed, or a failed attempt — the Connections page shows them as pending
-  // sources with their pipeline status.
-  const pendingJobs = await query(
-    `select distinct on (workspace_name)
+      [auth.companyId]
+    ),
+    // Ingestions that have no workspace row (yet): a fresh source being cloned/
+    // parsed, or a failed attempt — the Connections page shows them as pending
+    // sources with their pipeline status.
+    query(
+      `select distinct on (workspace_name)
             id, git_url, workspace_name, status, error, files_parsed, files_total,
             summaries_done, summaries_planned, created_at
      from ingestion_jobs
@@ -61,8 +62,9 @@ export async function GET(req: NextRequest) {
        and status in ('queued','cloning','parsing','graph','summarizing','failed')
        and not exists (select 1 from workspaces w where w.name = ingestion_jobs.workspace_name)
      order by workspace_name, created_at desc`,
-    [auth.companyId]
-  );
+      [auth.companyId]
+    ),
+  ]);
 
   return Response.json({ workspaces: rows, pending_jobs: pendingJobs });
 }

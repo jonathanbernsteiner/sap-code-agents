@@ -37,6 +37,7 @@
   ],
   "exclude": [
     "node_modules",
-    "design-scaffold"
+    "design-guidance",
+    ".seed-cache"
   ]
 }

@@ -30,16 +30,15 @@ export async function GET(req: NextRequest) {
              from object_process_areas pa where pa.object_id = o.id) as process_areas,
             (select count(*) from call_edges e where e.workspace_id = o.workspace_id and (e.callee_id = o.id or e.callee_name = o.name)) as inbound_refs
      from objects o
-     join workspaces w on w.id = o.workspace_id
      left join usage_stats u on u.object_id = o.id
      left join object_risk_grades g on g.object_id = o.id
-     where w.name = $1 and ($2 = '' or o.name ilike '%' || $2 || '%')
+     where o.workspace_id = $1 and ($2 = '' or o.name ilike '%' || $2 || '%')
        and ($3 = '' or coalesce(g.grade, 'Ungraded') = $3)
        and ($4 = '' or exists (select 1 from object_process_areas pa
                                where pa.object_id = o.id and pa.process_area = $4))
      order by inbound_refs desc, o.name
      limit 800`,
-    [workspace, q, grade, processArea]
+    [ws.id, q, grade, processArea]
   );
   return Response.json({ objects: rows });
 }

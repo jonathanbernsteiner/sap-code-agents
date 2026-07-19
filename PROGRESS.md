@@ -1,5 +1,52 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## 2026-07-20 — full portal audit + performance/cleanup pass (no LLM calls)
+
+Three-part read-only audit (all 22 API routes · every page/component · repo
+hygiene) then targeted fixes. Product behavior (pipeline, analysis, rules,
+report methodology, tiers) untouched — perf, bug fixes and cleanup only.
+
+- **Settings sidebar delay fixed (user-reported):** `useProfile` now serves a
+  module-level + sessionStorage cache (stale-while-revalidate, 60s TTL,
+  in-flight dedupe, cleared on logout). Previously 5 consumers each refetched
+  `/api/profile` per mount, so the admin-only Company item popped in late.
+  Browser-verified: Profile + Company render together instantly.
+- **Security fix:** `/api/invitations/accept` reset the password of an
+  EXISTING account when the invited email already had a profile (the inviting
+  admin holds the copyable link → cross-company account takeover) and burned
+  the token on a silent no-op. Now 409s before any password mutation.
+- **Broken deep-link fixed:** Objects tab read `window.location.search` once
+  on mount, so a second top-bar search (or overview grade/area click) while
+  the tab was open was silently ignored. Now keyed on `useSearchParams()`
+  (Suspense-wrapped). Browser-verified with two consecutive searches.
+- **API parallelization (identical responses, fewer serial round-trips):**
+  /api/overview 7→1 batches, /api/object 5(+2)→parallel (lazy summary +
+  diagram now degrade gracefully instead of 500-ing the detail view),
+  getReportData 7-query chain → one Promise.all (feeds report page + all
+  three exports), /api/workspaces, /api/company, /api/report/run GET,
+  /api/chat/sessions/[id] GET each 2→1. /api/objects now filters by
+  workspace id instead of re-filtering by name (latent tenancy footgun).
+- **Race/UX guards:** overview tab — cancellation guard + error state (was:
+  stuck "Loading…" forever on network error); objects list/detail —
+  cancellation guards + 150ms filter debounce (was: per-keystroke fetch,
+  out-of-order paints); report tab — loadReport sequence guard; rules page —
+  scrollspy timer cleared on unmount.
+- **Cleanup:** deleted unused `components/WorkspacePicker.tsx`; dropped dead
+  `current` prop (ChatSidebar + chat page); tsconfig/eslint referenced a
+  non-existent `design-scaffold/` dir — now exclude the real
+  `design-guidance/` + `.seed-cache/` from the root TS program.
+- Audit found **no missing auth/tenancy checks and no dead endpoints**; no
+  unused npm deps; no unused lib modules; no secrets tracked.
+- Ops: the long-running dev server on :3100 was serving a 503 for the (app)
+  layout chunk (stale cache, the known gotcha) — restarted clean.
+- Gates: tsc clean · lint clean · unit tests 75/75 · isolated build green
+  (`NEXT_DIST_DIR=.next-build`) · golden deliberately NOT run (would spend
+  Anthropic API credits; report logic untouched except read-path
+  parallelization with identical rows/order). Browser click-path: landing →
+  overview → settings (instant Company) → objects (search ×2, findings,
+  remediation) → report (exec summary, snapshot 9 T1 / 9 T2, grade bar) →
+  rules → connections → chat — zero console errors.
+
 ## 2026-07-20 — source-link quality pass (canonical SAP documentation only)
 
 Primary citation per rule is now uniformly **two links**: SAP Note

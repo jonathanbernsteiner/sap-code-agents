@@ -154,7 +154,11 @@ export default function RuleCatalogPage() {
   useEffect(() => {
     fetch("/api/rules")
       .then((r) => r.json())
-      .then((body) => setRules(body.rules ?? []));
+      .then((body) => setRules(body.rules ?? []))
+      .catch(() => {});
+    // the scrollspy re-arm timer must not fire after unmount
+    const timer = spyTimer;
+    return () => window.clearTimeout(timer.current);
   }, []);
 
   // deep links (/rules#<rule-id>) — scroll once the data has rendered

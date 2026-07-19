@@ -97,29 +97,30 @@ export async function GET(req: NextRequest) {
   );
   if (!run) return Response.json({ run: null });
 
-  const tierRows = await query<{ tier: number; n: string }>(
-    `select tier, count(*) as n from findings
+  const [tierRows, history] = await Promise.all([
+    query<{ tier: number; n: string }>(
+      `select tier, count(*) as n from findings
      where run_id = $1 and not suppressed group by tier`,
-    [run.id]
-  );
-  const tiers: Record<string, number> = { "1": 0, "2": 0, "3": 0 };
-  for (const t of tierRows) tiers[String(t.tier)] = Number(t.n);
-
-  // Run history (report restructure): the last runs with their frozen
-  // snapshot numbers — findings are only persisted for the latest run, so
-  // older entries state what their snapshot froze at finish time.
-  const history = await query<{
-    id: string; stage: string; started_at: string; finished_at: string | null;
-    objects_analyzed: number | null; error: string | null;
-    tier1: number | null; tier2: number | null; retirement: number | null;
-  }>(
-    `select id, stage, started_at, finished_at, objects_analyzed, error,
+      [run.id]
+    ),
+    // Run history (report restructure): the last runs with their frozen
+    // snapshot numbers — findings are only persisted for the latest run, so
+    // older entries state what their snapshot froze at finish time.
+    query<{
+      id: string; stage: string; started_at: string; finished_at: string | null;
+      objects_analyzed: number | null; error: string | null;
+      tier1: number | null; tier2: number | null; retirement: number | null;
+    }>(
+      `select id, stage, started_at, finished_at, objects_analyzed, error,
             (snapshot->'tiers'->>'1')::int as tier1,
             (snapshot->'tiers'->>'2')::int as tier2,
             (snapshot->>'retirement_candidates')::int as retirement
      from report_runs where workspace_id = $1
      order by started_at desc limit 20`,
-    [ws.id]
-  );
+      [ws.id]
+    ),
+  ]);
+  const tiers: Record<string, number> = { "1": 0, "2": 0, "3": 0 };
+  for (const t of tierRows) tiers[String(t.tier)] = Number(t.n);
   return Response.json({ run, tiers, history });
 }

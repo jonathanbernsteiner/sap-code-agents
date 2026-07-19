@@ -15,7 +15,7 @@ import { navItems, type NavItem } from "../../lib/navigation";
 import { PRODUCT_NAME } from "../../lib/config";
 import { useProfile } from "../useProfile";
 
-// Rendered as the last nav item (Workspace · Chat · Connections · Settings).
+// Rendered as the last nav item (after the items from lib/navigation.ts).
 const settingsItem: NavItem = { key: "settings", label: "Settings", path: "/settings", icon: "Settings" };
 
 // Map the string names in lib/navigation.ts to real lucide icons.

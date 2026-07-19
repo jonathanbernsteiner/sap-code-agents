@@ -18,10 +18,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   if (!session || session.company_id !== auth.companyId) {
     return Response.json({ error: "session not found" }, { status: 404 });
   }
-  const wsRows = await query<{ name: string }>(`select name from workspaces where id = $1`, [
-    session.workspace_id,
+  const [wsRows, messages] = await Promise.all([
+    query<{ name: string }>(`select name from workspaces where id = $1`, [session.workspace_id]),
+    getMessages(session.id),
   ]);
-  const messages = await getMessages(session.id);
   return Response.json({
     session: {
       id: session.id,

@@ -90,7 +90,6 @@ export default function ChatSidebar({
 }: {
   workspaces: WorkspaceInfo[];
   selected: string;
-  current: WorkspaceInfo | undefined;
   onSelectWorkspace: (name: string) => void;
   sessions: SessionInfo[];
   activeSessionId: string | null;

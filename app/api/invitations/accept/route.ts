@@ -45,6 +45,21 @@ export async function POST(req: NextRequest) {
   let userId: string;
   const existing = await findAuthUserByEmail(inv.email);
   if (existing) {
+    // An auth user without a profile was pre-created by Supabase's invite
+    // email for THIS flow. One WITH a profile is an established account —
+    // never touch its password from an invite link (the inviting admin holds
+    // that link too; overwriting would allow taking over the account), and
+    // don't burn the token on a no-op.
+    const profiles = await query<{ company_id: string }>(
+      `select company_id from profiles where user_id = $1`,
+      [existing.id]
+    );
+    if (profiles.length > 0) {
+      return Response.json(
+        { error: "an account with this email already exists — sign in with your existing password" },
+        { status: 409 }
+      );
+    }
     // Pre-created by Supabase's invite email — set the chosen password and
     // confirm the address (clicking wasn't required in the link-only flow).
     const { data, error } = await admin.auth.admin.updateUserById(existing.id, {

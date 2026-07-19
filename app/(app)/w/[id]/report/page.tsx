@@ -163,11 +163,18 @@ export default function ReportTab() {
     setDebug(new URLSearchParams(window.location.search).get("debug") === "1");
   }, []);
 
+  // Guards against a slow response for a previously selected system painting
+  // over the current one (fast switches), and swallows network errors.
+  const loadSeq = useRef(0);
   const loadReport = useCallback(() => {
     if (!selected) return;
+    const seq = ++loadSeq.current;
     fetch(`/api/report?workspace=${encodeURIComponent(selected)}${debug ? "&debug=1" : ""}`)
       .then((r) => r.json())
-      .then(setData);
+      .then((d) => {
+        if (seq === loadSeq.current) setData(d);
+      })
+      .catch(() => {});
   }, [selected, debug]);
 
   const [pollNonce, setPollNonce] = useState(0);

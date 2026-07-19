@@ -45,15 +45,30 @@ export default function OverviewTab() {
   const workspace = decodeURIComponent(params.id);
   const router = useRouter();
   const [data, setData] = useState<Overview | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const wsPath = (tab: string, qs = "") => `/w/${encodeURIComponent(workspace)}/${tab}${qs}`;
 
   useEffect(() => {
     if (!workspace) return;
+    // cancelled-guard: fast workspace switches must not paint a stale
+    // response; a network failure shows an error instead of loading forever
+    let cancelled = false;
     setData(null);
+    setLoadError(false);
     fetch(`/api/overview?workspace=${encodeURIComponent(workspace)}`)
       .then((r) => r.json())
-      .then((d) => (d.error ? setData(null) : setData(d)));
+      .then((d) => {
+        if (cancelled) return;
+        if (d.error) setLoadError(true);
+        else setData(d);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [workspace]);
 
   const gotoGrade = (grade: string) => router.push(wsPath("objects", `?grade=${encodeURIComponent(grade)}`));
@@ -64,7 +79,14 @@ export default function OverviewTab() {
 
   return (
     <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
-      {!data && <Card><p style={{ fontSize: 14, color: "#A49C95" }}>Loading…</p></Card>}
+      {!data && !loadError && <Card><p style={{ fontSize: 14, color: "#A49C95" }}>Loading…</p></Card>}
+      {!data && loadError && (
+        <Card>
+          <p style={{ fontSize: 14, color: "#6E6660" }}>
+            The overview could not be loaded. Check your connection and reload the page.
+          </p>
+        </Card>
+      )}
 
       {data && (
         <>

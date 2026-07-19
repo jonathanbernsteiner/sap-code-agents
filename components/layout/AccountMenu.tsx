@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LogOut, Settings as SettingsIcon } from "lucide-react";
 import { supabaseBrowser } from "../../lib/auth/client";
-import { useProfile } from "../useProfile";
+import { clearProfileCache, useProfile } from "../useProfile";
 
 /**
  * Top-bar account control (top-right corner): avatar initials with a flyout
@@ -37,6 +37,7 @@ export default function AccountMenu() {
 
   async function logout() {
     await supabaseBrowser().auth.signOut();
+    clearProfileCache();
     router.push("/login");
     router.refresh();
   }

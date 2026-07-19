@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Card from "../../../../../components/ui/Card";
 import GradeBadge, { GRADE_COLORS, GRADE_MEANINGS, type Grade } from "../../../../../components/ui/GradeBadge";
@@ -59,8 +59,18 @@ interface Detail {
   mermaid: string | null;
 }
 
+// useSearchParams needs a Suspense boundary for prerendering — thin wrapper.
 export default function ObjectsTab() {
+  return (
+    <Suspense fallback={null}>
+      <ObjectsTabInner />
+    </Suspense>
+  );
+}
+
+function ObjectsTabInner() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const workspace = decodeURIComponent(params.id);
   const [rows, setRows] = useState<ObjectRow[]>([]);
   const [filter, setFilter] = useState("");
@@ -89,35 +99,56 @@ export default function ObjectsTab() {
   }, [workspace]);
 
   // deep links: ?focus=NAME (top-bar search), ?grade=D (overview grade
-  // segment), ?area=Purchasing (process chips / overview panel)
+  // segment), ?area=Purchasing (process chips / overview panel). Keyed on
+  // the search params so a query-only navigation (searching again while this
+  // tab is already open) applies the new deep link too — reading
+  // window.location once on mount missed those.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const focus = params.get("focus");
+    const focus = searchParams.get("focus");
     if (focus) {
       setFilter(focus.toUpperCase());
       setActive(focus.toUpperCase());
     }
-    setGradeFilter(params.get("grade") ?? "");
-    setAreaFilter(params.get("area") ?? "");
+    setGradeFilter(searchParams.get("grade") ?? "");
+    setAreaFilter(searchParams.get("area") ?? "");
     setFocusConsumed(true);
-  }, []);
+  }, [searchParams]);
 
   useEffect(() => {
     if (!workspace || !focusConsumed) return;
-    const qs = new URLSearchParams({ workspace, q: filter });
-    if (gradeFilter) qs.set("grade", gradeFilter);
-    if (areaFilter) qs.set("process_area", areaFilter);
-    fetch(`/api/objects?${qs}`)
-      .then((r) => r.json())
-      .then((d) => setRows(d.objects ?? []));
+    // small debounce so typing in the filter doesn't fire per keystroke;
+    // cancelled-guard so a stale response never overwrites a newer one
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      const qs = new URLSearchParams({ workspace, q: filter });
+      if (gradeFilter) qs.set("grade", gradeFilter);
+      if (areaFilter) qs.set("process_area", areaFilter);
+      fetch(`/api/objects?${qs}`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (!cancelled) setRows(d.objects ?? []);
+        })
+        .catch(() => {});
+    }, 150);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [workspace, filter, gradeFilter, areaFilter, focusConsumed]);
 
   useEffect(() => {
     if (!workspace || !active) return;
+    let cancelled = false;
     setDetail(null);
     fetch(`/api/object?workspace=${encodeURIComponent(workspace)}&name=${encodeURIComponent(active)}`)
       .then((r) => r.json())
-      .then(setDetail);
+      .then((d) => {
+        if (!cancelled) setDetail(d);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [workspace, active]);
 
   return (

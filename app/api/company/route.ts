@@ -13,19 +13,21 @@ export async function GET(req: NextRequest) {
   if (auth instanceof Response) return auth;
   if (auth.role !== "admin") return Response.json({ error: "admins only" }, { status: 403 });
 
-  const members = await query(
-    `select p.user_id, p.display_name, p.role, p.created_at, u.email
-     from profiles p join auth.users u on u.id = p.user_id
-     where p.company_id = $1
-     order by p.created_at`,
-    [auth.companyId]
-  );
-  const invitations = await query(
-    `select id, email, role, created_at, expires_at
-     from invitations
-     where company_id = $1 and accepted_at is null and expires_at > now()
-     order by created_at desc`,
-    [auth.companyId]
-  );
+  const [members, invitations] = await Promise.all([
+    query(
+      `select p.user_id, p.display_name, p.role, p.created_at, u.email
+       from profiles p join auth.users u on u.id = p.user_id
+       where p.company_id = $1
+       order by p.created_at`,
+      [auth.companyId]
+    ),
+    query(
+      `select id, email, role, created_at, expires_at
+       from invitations
+       where company_id = $1 and accepted_at is null and expires_at > now()
+       order by created_at desc`,
+      [auth.companyId]
+    ),
+  ]);
   return Response.json({ company: auth.companyName, members, invitations });
 }
