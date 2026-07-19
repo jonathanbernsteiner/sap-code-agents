@@ -124,9 +124,9 @@ export default function ObjectsTab() {
     <div style={{ padding: 24, display: "flex", gap: 16, height: "100%", boxSizing: "border-box" }}>
       <div
         style={{
-          // browsing: comfortable width · detail open: slim (the detail pane
-          // is the main content then) · collapsed: icon strip only
-          width: listCollapsed ? 40 : active ? 320 : 420,
+          // constant slim width — no jump when selecting an object;
+          // collapsed: icon strip only
+          width: listCollapsed ? 40 : 320,
           flexShrink: 0,
           display: "flex",
           flexDirection: "column",
@@ -166,20 +166,18 @@ export default function ObjectsTab() {
             fontFamily: "inherit",
           }}
         />
-        {active && (
-          <button
-            onClick={() => setListCollapsed(true)}
-            title="Hide object list"
-            aria-label="Hide object list"
-            style={{
-              display: "inline-flex", alignItems: "center", justifyContent: "center",
-              width: 34, height: 34, flexShrink: 0, backgroundColor: "#FFFFFF", color: "#6E6660",
-              border: "1px solid #E8E2DB", borderRadius: 8, cursor: "pointer",
-            }}
-          >
-            <PanelLeftClose size={16} />
-          </button>
-        )}
+        <button
+          onClick={() => setListCollapsed(true)}
+          title="Hide object list"
+          aria-label="Hide object list"
+          style={{
+            display: "inline-flex", alignItems: "center", justifyContent: "center",
+            width: 34, height: 34, flexShrink: 0, backgroundColor: "#FFFFFF", color: "#6E6660",
+            border: "1px solid #E8E2DB", borderRadius: 8, cursor: "pointer",
+          }}
+        >
+          <PanelLeftClose size={16} />
+        </button>
         </div>
         {(gradeFilter || areaFilter) && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -191,7 +189,9 @@ export default function ObjectsTab() {
             )}
           </div>
         )}
-        <div style={{ overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
+        {/* right padding = gutter for the overlay scrollbar, so the thumb
+            never draws over the cards' rounded corners */}
+        <div style={{ overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: 6, paddingRight: 8 }}>
           {rows.map((o) => (
             <button
               key={`${o.object_type}|${o.name}`}
@@ -239,7 +239,7 @@ export default function ObjectsTab() {
         )}
       </div>
 
-      <div style={{ flex: 1, overflowY: "auto" }}>
+      <div style={{ flex: 1, overflowY: "auto", paddingRight: 8 }}>
         {!active && (
           <Card>
             <p style={{ fontSize: 14, color: "#6E6660" }}>Select an object to see its documentation, dependencies and findings.</p>

@@ -139,15 +139,18 @@ async function main() {
                     where table_name = 'workspaces' and column_name = 'company_id') as ok`
   );
   const companyName = arg("company") ?? "Demo (operator)";
+  // record the canonical upstream URL for the cached abapGit clone so the UI
+  // can show repo-level provenance (file deep links stay ingested-only)
+  const recordedSource = source === "abapgit-cache" ? "https://github.com/abapGit/abapGit" : source;
   const [ws] = hasCompanies?.ok
     ? await query<{ id: string }>(
         `insert into workspaces (name, source, kind, company_id)
          values ($1, $2, $3, (select id from companies where name = $4)) returning id`,
-        [workspace, source, kind, companyName]
+        [workspace, recordedSource, kind, companyName]
       )
     : await query<{ id: string }>(
         `insert into workspaces (name, source, kind) values ($1, $2, $3) returning id`,
-        [workspace, source, kind]
+        [workspace, recordedSource, kind]
       );
 
   const { index, edgeCount, accessCount } = await insertWorkspaceGraph(ws.id, result, categories);

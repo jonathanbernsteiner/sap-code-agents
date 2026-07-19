@@ -1,8 +1,10 @@
 /**
  * Source provenance links — pure, client-safe helpers shared by the UI and
- * the report renderers. A workspace's `source` is a public https git URL for
- * repo-ingested systems; fixture/example systems carry a non-URL marker
- * ("fixtures", "abapgit-cache") and never get links.
+ * the report renderers. A workspace's `source` is a public https git URL
+ * where the upstream repo is known (repo-ingested systems, and the abapGit
+ * example seeded from its canonical repo); fixture systems carry a non-URL
+ * marker ("fixtures"). Repo-level links render wherever the URL is known;
+ * file:line deep links stay ingested-only (they need the recorded branch).
  */
 
 /** True when the workspace source is a public https repo URL. */

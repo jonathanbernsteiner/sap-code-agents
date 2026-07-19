@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { GitBranch, MoreHorizontal, Server } from "lucide-react";
 import Card from "../../../components/ui/Card";
 import GradeBar from "../../../components/ui/GradeBar";
-import { isRepoUrl, repoDisplayName } from "../../../lib/source-links";
+import { isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../lib/source-links";
 import type { IngestionJobInfo, PendingJob, WorkspaceInfo } from "../../../components/useWorkspace";
 
 const ACTIVE_STATUSES = ["queued", "cloning", "parsing", "graph", "summarizing"];
@@ -511,11 +511,25 @@ function SourceCard({
         </div>
         <KebabMenu items={menuItems} />
       </div>
-      {w.kind === "ingested" && (
-        <div style={{ fontSize: 12, color: "#6E6660", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {isRepoUrl(w.source) ? repoDisplayName(w.source) : w.source} · ingested {String(w.seeded_at).slice(0, 10)}
-        </div>
-      )}
+      {/* provenance — quiet repo link when the upstream URL is known (repo
+          level only; file deep links stay ingested-only), plain marker for
+          bundled fixture data */}
+      <div style={{ fontSize: 12, color: "#6E6660", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {isRepoUrl(w.source) ? (
+          <a
+            href={repoBaseUrl(w.source)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            style={{ color: "#6E6660", textDecoration: "underline", textUnderlineOffset: 2 }}
+          >
+            {repoDisplayName(w.source)}
+          </a>
+        ) : (
+          "bundled example data"
+        )}
+        {w.kind === "ingested" && ` · ingested ${String(w.seeded_at).slice(0, 10)}`}
+      </div>
       {/* single stats line — the bar spans the page, width is ample */}
       <div style={{ fontSize: 12, color: "#6E6660", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {Number(w.objects).toLocaleString("en-US")} objects · {Number(w.call_edges).toLocaleString("en-US")} call edges
