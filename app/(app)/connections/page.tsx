@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { GitBranch, MoreHorizontal, Server } from "lucide-react";
 import Card from "../../../components/ui/Card";
+import GradeBar from "../../../components/ui/GradeBar";
 import { isRepoUrl, repoDisplayName } from "../../../lib/source-links";
 import type { IngestionJobInfo, PendingJob, WorkspaceInfo } from "../../../components/useWorkspace";
 
@@ -122,7 +123,7 @@ export default function ConnectionsPage() {
   };
 
   return (
-    <div style={{ padding: 24, maxWidth: 900, display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ padding: 24, maxWidth: 1120, margin: "0 auto", width: "100%", display: "flex", flexDirection: "column", gap: 16 }}>
       <ConnectCard onIngest={startIngest} />
 
       {error && (
@@ -134,10 +135,17 @@ export default function ConnectionsPage() {
       <Card>
         <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>Connected systems</h2>
         {workspaces === null && <p style={{ fontSize: 13, color: "#A49C95" }}>Loading…</p>}
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {pendingJobs.map((j) => (
-            <PendingJobRow key={j.id} job={j} onRetry={startIngest} onDismiss={dismissJob} />
-          ))}
+        {/* transient states (running/failed ingestions without a workspace
+            row) stay full-width rows — they carry actions and error text */}
+        {pendingJobs.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 12 }}>
+            {pendingJobs.map((j) => (
+              <PendingJobRow key={j.id} job={j} onRetry={startIngest} onDismiss={dismissJob} />
+            ))}
+          </div>
+        )}
+        {/* connected sources as a 2-up tile grid (1-up when narrow) */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(400px, 100%), 1fr))", gap: 12 }}>
           {(workspaces ?? []).map((w) => (
             <SourceCard key={w.name} w={w} onReingest={startIngest} onDelete={remove} />
           ))}
@@ -483,14 +491,15 @@ function SourceCard({
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
-        display: "flex", alignItems: "center", gap: 12, padding: "12px 14px",
+        display: "flex", flexDirection: "column", gap: 6, padding: "14px 16px",
         border: `1px solid ${hovered ? "#F04E0D" : "#E8E2DB"}`, borderRadius: 10,
         backgroundColor: "#FFFFFF", cursor: "pointer", transition: "border-color 150ms ease",
       }}
     >
-      <GitBranch size={18} style={{ color: "#A49C95", flexShrink: 0 }} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2, flexWrap: "wrap" }}>
+      {/* header: icon + name + truthful badges, kebab top-right */}
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+        <GitBranch size={18} style={{ color: "#A49C95", flexShrink: 0, marginTop: 5 }} />
+        <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", paddingTop: 3 }}>
           <span style={{ fontSize: 14, fontWeight: 600, color: "#1B1817", fontFamily: "JetBrains Mono, monospace" }}>
             {w.name}
           </span>
@@ -500,32 +509,42 @@ function SourceCard({
           {w.simulated_usage && <Badge tone="accent">SIMULATED USAGE</Badge>}
           {w.kind === "ingested" && w.last_job && <StatusChip job={w.last_job} />}
         </div>
-        {w.kind === "ingested" && (
-          <div style={{ fontSize: 12, color: "#6E6660", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {isRepoUrl(w.source) ? repoDisplayName(w.source) : w.source} · ingested {String(w.seeded_at).slice(0, 10)}
-          </div>
-        )}
-        <div style={{ fontSize: 12, color: "#6E6660", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {Number(w.objects).toLocaleString("en-US")} objects · {Number(w.call_edges).toLocaleString("en-US")} call edges
-          {findings > 0 ? ` · ${findings.toLocaleString("en-US")} findings (T1+T2)` : " · no report run yet"}
-          {Number(w.usage_rows) > 0 ? ` · usage data${w.simulated_usage ? " (simulated)" : ""}` : " · no usage data"}
-        </div>
-        {w.last_job?.status === "failed" && w.last_job.error && (
-          <div style={{ fontSize: 12, color: "#CC420B", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            Last ingestion failed: {w.last_job.error}
-          </div>
-        )}
-        {active && w.last_job && (
-          <Link
-            href={`/ingest/${w.last_job.id}`}
-            onClick={(e) => e.stopPropagation()}
-            style={{ fontSize: 12, color: "#CC420B", fontWeight: 600 }}
-          >
-            View pipeline →
-          </Link>
-        )}
+        <KebabMenu items={menuItems} />
       </div>
-      <KebabMenu items={menuItems} />
+      {w.kind === "ingested" && (
+        <div style={{ fontSize: 12, color: "#6E6660", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {isRepoUrl(w.source) ? repoDisplayName(w.source) : w.source} · ingested {String(w.seeded_at).slice(0, 10)}
+        </div>
+      )}
+      {/* stats on two short lines: size, then analysis state */}
+      <div style={{ fontSize: 12, color: "#6E6660", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {Number(w.objects).toLocaleString("en-US")} objects · {Number(w.call_edges).toLocaleString("en-US")} call edges
+      </div>
+      <div style={{ fontSize: 12, color: "#6E6660", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {findings > 0 ? `${findings.toLocaleString("en-US")} findings (T1+T2)` : "no report run yet"}
+        {Number(w.usage_rows) > 0 ? ` · usage data${w.simulated_usage ? " (simulated)" : ""}` : " · no usage data"}
+      </div>
+      {w.last_job?.status === "failed" && w.last_job.error && (
+        <div style={{ fontSize: 12, color: "#CC420B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          Last ingestion failed: {w.last_job.error}
+        </div>
+      )}
+      {active && w.last_job && (
+        <Link
+          href={`/ingest/${w.last_job.id}`}
+          onClick={(e) => e.stopPropagation()}
+          style={{ fontSize: 12, color: "#CC420B", fontWeight: 600, alignSelf: "flex-start" }}
+        >
+          View pipeline →
+        </Link>
+      )}
+      {/* mini grade-distribution bar pinned to the tile bottom; only where a
+          report run has graded the objects (grades = null means no run yet) */}
+      {w.grades && (
+        <div style={{ marginTop: "auto", paddingTop: 6 }}>
+          <GradeBar grades={w.grades} compact />
+        </div>
+      )}
     </div>
   );
 }

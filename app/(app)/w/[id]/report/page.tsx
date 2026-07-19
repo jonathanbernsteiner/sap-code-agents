@@ -202,7 +202,7 @@ export default function ReportTab() {
   );
 
   return (
-    <div style={{ padding: 24, maxWidth: 1000, display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ padding: 24, maxWidth: 1120, margin: "0 auto", width: "100%", display: "flex", flexDirection: "column", gap: 16 }}>
       {/* actions */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>S/4HANA migration report</h2>

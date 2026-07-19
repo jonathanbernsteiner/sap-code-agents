@@ -64,7 +64,7 @@ export default function OverviewTab() {
     (data?.findings_by_severity ?? []).filter((s) => s.tier === tier).reduce((a, s) => a + s.n, 0);
 
   return (
-    <div style={{ padding: 24, maxWidth: 1000, display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ padding: 24, maxWidth: 1120, margin: "0 auto", width: "100%", display: "flex", flexDirection: "column", gap: 16 }}>
       {!data && <Card><p style={{ fontSize: 14, color: "#A49C95" }}>Loading…</p></Card>}
 
       {data && (

@@ -59,8 +59,10 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
     // Fixed header + tab row; the content area below scrolls on its own so
     // the tabs stay visible (the Objects tab relies on the bounded height).
     <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 56px)", overflow: "hidden" }}>
-      {/* Workspace header + tab row */}
-      <div style={{ backgroundColor: "#FFFFFF", borderBottom: "1px solid #E8E2DB", padding: "16px 24px 0" }}>
+      {/* Workspace header + tab row — inner content shares the centered
+          content column with the Overview/Report pages below */}
+      <div style={{ backgroundColor: "#FFFFFF", borderBottom: "1px solid #E8E2DB", padding: "16px 0 0" }}>
+        <div style={{ maxWidth: 1120, margin: "0 auto", padding: "0 24px", width: "100%" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           {/* Workspace name doubles as the switcher (keeps the current tab) */}
           <WorkspaceSwitcher
@@ -114,11 +116,12 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
             );
           })}
         </nav>
+        </div>
       </div>
 
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
         {notFound ? (
-          <div style={{ padding: 24 }}>
+          <div style={{ padding: 24, maxWidth: 1120, margin: "0 auto", width: "100%" }}>
             <p style={{ fontSize: 14, color: "#6E6660" }}>
               System <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{name}</span> was not found
               (or is not visible to your company).{" "}
