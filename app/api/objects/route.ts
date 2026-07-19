@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
        and ($3 = '' or coalesce(g.grade, 'Ungraded') = $3)
        and ($4 = '' or exists (select 1 from object_process_areas pa
                                where pa.object_id = o.id and pa.process_area = $4))
-     order by o.name
+     order by inbound_refs desc, o.name
      limit 800`,
     [workspace, q, grade, processArea]
   );

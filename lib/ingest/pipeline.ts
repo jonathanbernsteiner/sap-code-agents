@@ -198,7 +198,7 @@ interface SummarizableRow {
 async function summarizeOne(workspaceId: string, obj: SummarizableRow, client: Anthropic, lazy: boolean) {
   const truncated = obj.source.length > SUMMARY_SOURCE_LIMIT;
   const source = obj.source.slice(0, SUMMARY_SOURCE_LIMIT);
-  const prompt = `Summarize this ABAP ${obj.object_type} object named ${obj.name} in 2-4 sentences for a developer audit report. State only what is visible in the source: purpose, key tables/functions it touches, notable patterns. No speculation about anything not shown.${truncated ? " (Source truncated.)" : ""}${obj.parse_status === "failed" ? " Note: this object did not fully parse; describe what is recognizable." : ""}\n\n\`\`\`abap\n${source}\n\`\`\``;
+  const prompt = `Summarize this ABAP ${obj.object_type} object named ${obj.name} in 2-4 sentences for a developer audit report. Start directly with the description — never repeat the object name and never add a heading or prefix such as "Summary" or "Table Summary". State only what is visible in the source: purpose, key tables/functions it touches, notable patterns. No speculation about anything not shown.${obj.object_type === "TABL" ? " The TABCLASS value determines what this is: INTTAB means a structure (no database storage), TRANSP means a transparent database table — use the correct term." : ""}${truncated ? " (Source truncated.)" : ""}${obj.parse_status === "failed" ? " Note: this object did not fully parse; describe what is recognizable." : ""}\n\n\`\`\`abap\n${source}\n\`\`\``;
   const started = Date.now();
   const res = await client.messages.create({
     model: SUMMARY_MODEL,

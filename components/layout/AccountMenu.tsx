@@ -8,9 +8,9 @@ import { supabaseBrowser } from "../../lib/auth/client";
 import { useProfile } from "../useProfile";
 
 /**
- * Sidebar-footer account control (Change Order 03): avatar initials with a
- * flyout showing display name + company and the Profile / Company settings /
- * Logout actions.
+ * Top-bar account control (top-right corner): avatar initials with a flyout
+ * showing who is signed in (name, email, company, role) plus the Profile /
+ * Company settings / Logout actions.
  */
 export default function AccountMenu() {
   const router = useRouter();
@@ -58,7 +58,7 @@ export default function AccountMenu() {
   };
 
   return (
-    <div ref={ref} style={{ position: "relative", padding: "12px 0 14px", display: "flex", justifyContent: "center" }}>
+    <div ref={ref} style={{ position: "relative", marginLeft: "auto" }}>
       <button
         onClick={() => setOpen((o) => !o)}
         aria-label="Account menu"
@@ -85,9 +85,9 @@ export default function AccountMenu() {
         <div
           style={{
             position: "absolute",
-            left: "calc(100% + 8px)",
-            bottom: 8,
-            width: 230,
+            right: 0,
+            top: "calc(100% + 8px)",
+            width: 240,
             backgroundColor: "#FFFFFF",
             border: "1px solid #E8E2DB",
             borderRadius: 10,
@@ -100,14 +100,20 @@ export default function AccountMenu() {
             <div style={{ fontSize: 13, fontWeight: 600, color: "#1B1817" }}>
               {profile.name || profile.email || "…"}
             </div>
-            <div style={{ fontSize: 12, color: "#6E6660" }}>{profile.company}</div>
+            {profile.email && (
+              <div style={{ fontSize: 12, color: "#6E6660" }}>{profile.email}</div>
+            )}
+            <div style={{ fontSize: 12, color: "#6E6660" }}>
+              {profile.company}
+              {profile.role ? ` · ${profile.role}` : ""}
+            </div>
           </div>
           <Link href="/settings" onClick={() => setOpen(false)} style={itemStyle}>
             <UserRound size={14} style={{ color: "#6E6660" }} />
             Profile settings
           </Link>
           {profile.role === "admin" && (
-            <Link href="/company" onClick={() => setOpen(false)} style={itemStyle}>
+            <Link href="/settings/company" onClick={() => setOpen(false)} style={itemStyle}>
               <Building2 size={14} style={{ color: "#6E6660" }} />
               Company settings
             </Link>

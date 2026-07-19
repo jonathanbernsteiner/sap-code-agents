@@ -45,6 +45,12 @@ Follow this design system exactly. The base layout components already exist in
 - `components/ui/Card.tsx` — white rounded card (radius 12, 1px `#E8E2DB` border).
 - `components/ui/PagePlaceholder.tsx` — title + skeleton blocks; use for any page
   not yet built.
+- `components/ui/Select.tsx` — dropdown. **Never use a native `<select>`** (the
+  OS popup overlaps the trigger and uses system-blue highlights). This component
+  opens a white panel *below* the trigger (radius 10, `#E8E2DB` border, soft
+  shadow), full trigger width; the selected option shows an orange `#F04E0D`
+  check, hover rows are `#F6F4F1`. Use it for every dropdown so they all look
+  and behave the same.
 - Icons: `lucide-react`.
 
 **Rules**

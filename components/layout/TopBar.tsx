@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { navItems } from "../../lib/navigation";
 import { PRODUCT_NAME } from "../../lib/config";
 import { stripMarkdown } from "../Markdown";
+import AccountMenu from "./AccountMenu";
 
 interface SearchHit {
   name: string;
@@ -17,10 +18,11 @@ export default function TopBar() {
   const pathname = usePathname();
   const router = useRouter();
 
-  const pageTitle =
-    navItems.find(
-      (n) => pathname === n.path || pathname?.startsWith(n.path + "/")
-    )?.label ?? PRODUCT_NAME;
+  const pageTitle = pathname?.startsWith("/settings")
+    ? "Settings"
+    : navItems.find(
+        (n) => pathname === n.path || pathname?.startsWith(n.path + "/")
+      )?.label ?? PRODUCT_NAME;
 
   // ---- search ----
   const [query, setQuery] = useState("");
@@ -222,6 +224,8 @@ export default function TopBar() {
         )}
       </div>
 
+      {/* Account — who is signed in, settings links, logout */}
+      <AccountMenu />
     </header>
   );
 }

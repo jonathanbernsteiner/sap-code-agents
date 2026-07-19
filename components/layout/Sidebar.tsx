@@ -13,7 +13,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { navItems, type NavItem } from "../../lib/navigation";
-import AccountMenu from "./AccountMenu";
+
+// Pinned to the sidebar footer (bottom-left), below the main nav.
+const settingsItem: NavItem = { key: "settings", label: "Settings", path: "/settings", icon: "Settings" };
 
 // Map the string names in lib/navigation.ts to real lucide icons.
 // Add an icon here whenever you add one to the nav list.
@@ -114,8 +116,10 @@ export default function Sidebar() {
         {navItems.map(renderItem)}
       </nav>
 
-      {/* Footer — account (profile, company settings, logout) */}
-      <AccountMenu />
+      {/* Footer — settings (profile + company) */}
+      <div className="flex flex-col items-center" style={{ paddingBottom: 8 }}>
+        {renderItem(settingsItem)}
+      </div>
     </aside>
   );
 }

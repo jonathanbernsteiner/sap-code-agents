@@ -14,5 +14,5 @@ export const navItems: NavItem[] = [
   { key: "chat", label: "Chat", path: "/chat", icon: "MessageSquare" },
   { key: "objects", label: "Objects", path: "/objects", icon: "Boxes" },
   { key: "report", label: "Migration Report", path: "/report", icon: "FileText" },
-  // Settings lives in the sidebar-footer account menu (Change Order 03).
+  // Settings is the pinned gear in the sidebar footer (see Sidebar.tsx).
 ];
