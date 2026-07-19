@@ -31,7 +31,7 @@ function LoginForm() {
       return;
     }
     const next = params.get("next");
-    router.push(next && next.startsWith("/") ? next : "/overview");
+    router.push(next && next.startsWith("/") ? next : "/workspaces");
     router.refresh();
   }
 

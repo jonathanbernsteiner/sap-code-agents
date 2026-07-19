@@ -59,7 +59,7 @@ export async function middleware(request: NextRequest) {
 
   if (user && (path === "/login" || path === "/")) {
     const url = request.nextUrl.clone();
-    url.pathname = "/overview";
+    url.pathname = "/workspaces";
     url.search = "";
     return NextResponse.redirect(url);
   }

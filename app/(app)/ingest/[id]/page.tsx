@@ -128,10 +128,12 @@ export default function IngestProgressPage() {
     };
   }, [id]);
 
-  const openWorkspace = (target: "/chat" | "/report" | "/overview") => {
+  const openWorkspace = (target: "chat" | "report" | "overview") => {
     if (!job) return;
     localStorage.setItem("workspace", job.workspace_name);
-    router.push(target);
+    // Chat is a global surface scoped by the stored selection; Overview and
+    // Report live under the workspace's own routes.
+    router.push(target === "chat" ? "/chat" : `/w/${encodeURIComponent(job.workspace_name)}/${target}`);
   };
 
   return (
@@ -169,13 +171,13 @@ export default function IngestProgressPage() {
               {job.status === "ready" && (
                 <>
                   <button
-                    onClick={() => openWorkspace("/chat")}
+                    onClick={() => openWorkspace("chat")}
                     style={{ fontSize: 13, fontWeight: 600, color: "#FFFFFF", backgroundColor: "#F04E0D", border: "none", borderRadius: 8, padding: "9px 16px", cursor: "pointer", fontFamily: "inherit" }}
                   >
                     Open chat
                   </button>
                   <button
-                    onClick={() => openWorkspace("/report")}
+                    onClick={() => openWorkspace("report")}
                     style={{ fontSize: 13, fontWeight: 600, color: "#1B1817", backgroundColor: "#FFFFFF", border: "1px solid #E8E2DB", borderRadius: 8, padding: "9px 16px", cursor: "pointer", fontFamily: "inherit" }}
                   >
                     Run report

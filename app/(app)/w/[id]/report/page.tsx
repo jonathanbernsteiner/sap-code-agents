@@ -1,0 +1,710 @@
+"use client";
+
+/**
+ * Migration Report tab (report restructure). Section order:
+ *   executive summary → run snapshot (frozen per run) → retirement
+ *   candidates → Tier 1 grouped by rule → Tier 2 grouped by object →
+ *   Tier 3 collapsed → run history.
+ * The MD/CSV exports (lib/report/render.ts) follow the same order.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import Card from "../../../../../components/ui/Card";
+import GradeBar from "../../../../../components/ui/GradeBar";
+import PipelineStages, { type StageView } from "../../../../../components/PipelineStages";
+
+interface Finding {
+  object_name: string;
+  object_type: string;
+  category: string | null;
+  rule_id: string | null;
+  tier: number;
+  title: string;
+  detail: string;
+  evidence_file: string | null;
+  evidence_line: number | null;
+  evidence: string | null;
+  validator: string | null;
+  validator_passed: boolean | null;
+  suppression_reason: string | null;
+  sap_note: string | null;
+  simplification_item: string | null;
+  source_url: string | null;
+  replacement: string | null;
+  rule_title: string | null;
+  rule_description: string | null;
+  process_areas: string[] | null;
+}
+
+interface RunSnapshot {
+  total_objects: number;
+  parse_ok: number;
+  tiers: { "1": number; "2": number; "3": number };
+  affected_objects: number;
+  grades: Record<string, number>;
+  usage: { rows: number; coverage_pct: number; simulated: boolean };
+  categories: { category: string | null; n: number }[];
+  retirement_candidates: number | null;
+}
+
+interface HistoryEntry {
+  id: string;
+  stage: string;
+  started_at: string;
+  finished_at: string | null;
+  objects_analyzed: number | null;
+  error: string | null;
+  tier1: number | null;
+  tier2: number | null;
+  retirement: number | null;
+}
+
+interface RunStatus {
+  run: {
+    id: string;
+    stage: "queued" | "analyzing" | "validating" | "rendering" | "done" | "failed";
+    failed_stage: string | null;
+    objects_analyzed: number | null;
+    objects_done: number;
+    analyze_total: number | null;
+    error: string | null;
+  } | null;
+  tiers?: Record<string, number>;
+  history?: HistoryEntry[];
+}
+
+interface ReportData {
+  workspace: string;
+  source: string;
+  kind: string;
+  simulated_usage: boolean;
+  has_usage_data: boolean;
+  run: { id: string; finished_at: string; objects_analyzed: number | null } | null;
+  executive_summary: string | null;
+  snapshot: RunSnapshot | null;
+  grades: { A: number; B: number; C: number; D: number } | null;
+  headline: {
+    tier1: number;
+    tier2: number;
+    tier3: number;
+    affected_objects: number;
+    total_objects: number;
+    parse_rate: string;
+  };
+  findings: Finding[];
+  retirement: { name: string; object_type: string; call_count_24m: string; last_executed: string | null; simulated: boolean }[];
+  suppressed?: Finding[];
+}
+
+const ACTIVE_STAGES = ["queued", "analyzing", "validating", "rendering"];
+
+const CATEGORY_LABELS: Record<string, string> = {
+  abap: "ABAP programs & classes",
+  enhancement: "Enhancements",
+  custom_table: "Custom tables",
+  interface: "Interfaces",
+};
+const categoryLabel = (c: string | null) => CATEGORY_LABELS[c ?? ""] ?? c ?? "Uncategorized";
+
+export default function ReportTab() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const selected = decodeURIComponent(params.id);
+  const [data, setData] = useState<ReportData | null>(null);
+  const [runStatus, setRunStatus] = useState<RunStatus | null>(null);
+  const [showTier3, setShowTier3] = useState(false);
+  const [showSuppressed, setShowSuppressed] = useState(false);
+  const [debug, setDebug] = useState(false);
+  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const wsPath = (tab: string, qs = "") => `/w/${encodeURIComponent(selected)}/${tab}${qs}`;
+
+  useEffect(() => {
+    setDebug(new URLSearchParams(window.location.search).get("debug") === "1");
+  }, []);
+
+  const loadReport = useCallback(() => {
+    if (!selected) return;
+    fetch(`/api/report?workspace=${encodeURIComponent(selected)}${debug ? "&debug=1" : ""}`)
+      .then((r) => r.json())
+      .then(setData);
+  }, [selected, debug]);
+
+  const [pollNonce, setPollNonce] = useState(0);
+  const [runError, setRunError] = useState<string | null>(null);
+
+  // CO-06 — poll the latest run's pipeline stage while it is active; when it
+  // finishes, reload the report below it. startRun() bumps pollNonce to
+  // restart this effect after triggering a run.
+  useEffect(() => {
+    if (!selected) return;
+    let stopped = false;
+    let wasActive = false;
+    async function poll() {
+      if (stopped) return;
+      try {
+        const res = await fetch(`/api/report/run?workspace=${encodeURIComponent(selected)}`);
+        const status: RunStatus = await res.json();
+        if (stopped) return;
+        setRunStatus(status);
+        const active = !!status.run && ACTIVE_STAGES.includes(status.run.stage);
+        if (wasActive && status.run?.stage === "done") loadReport();
+        wasActive = active;
+        if (active) pollTimer.current = setTimeout(poll, 1500);
+      } catch {
+        pollTimer.current = setTimeout(poll, 3000);
+      }
+    }
+    poll();
+    return () => {
+      stopped = true;
+      if (pollTimer.current) clearTimeout(pollTimer.current);
+    };
+  }, [selected, loadReport, pollNonce]);
+
+  useEffect(() => {
+    if (!selected) return;
+    setData(null);
+    setRunStatus(null);
+    setRunError(null);
+    loadReport();
+  }, [selected, debug, loadReport]);
+
+  const startRun = async () => {
+    if (!selected) return;
+    setRunError(null);
+    const res = await fetch("/api/report/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ workspace: selected }),
+    });
+    if (res.status === 202 || res.status === 409) {
+      setPollNonce((n) => n + 1); // restart the polling effect
+    } else {
+      const body = await res.json().catch(() => ({}));
+      setRunError(body.error ?? "could not start the report run");
+    }
+  };
+
+  const tiered = (t: number) => (data?.findings ?? []).filter((f) => f.tier === t);
+  const runActive = !!runStatus?.run && ACTIVE_STAGES.includes(runStatus.run.stage);
+  const showPipeline = !!runStatus?.run && (runActive || runStatus.run.stage === "failed");
+  const snap = data?.snapshot ?? null;
+
+  return (
+    <div style={{ padding: 24, maxWidth: 1000, display: "flex", flexDirection: "column", gap: 16 }}>
+      {/* actions */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>S/4HANA migration report</h2>
+        <div style={{ display: "flex", gap: 8 }}>
+          {data && data.kind !== "example" && (
+            <button
+              onClick={startRun}
+              disabled={runActive}
+              style={{ fontSize: 13, fontWeight: 600, color: "#FFFFFF", backgroundColor: runActive ? "#A49C95" : "#F04E0D", border: "none", borderRadius: 8, padding: "8px 14px", cursor: runActive ? "default" : "pointer", fontFamily: "inherit" }}
+            >
+              {runActive ? "Report running…" : data.run ? "Re-run report" : "Run migration report"}
+            </button>
+          )}
+          <a
+            href={`/api/report/export?workspace=${encodeURIComponent(selected)}&format=md`}
+            style={{ fontSize: 13, fontWeight: 600, color: "#FFFFFF", backgroundColor: "#F04E0D", borderRadius: 8, padding: "8px 14px", textDecoration: "none" }}
+          >
+            Export Markdown
+          </a>
+          <a
+            href={`/api/report/export?workspace=${encodeURIComponent(selected)}&format=csv`}
+            style={{ fontSize: 13, fontWeight: 600, color: "#1B1817", backgroundColor: "#FFFFFF", border: "1px solid #E8E2DB", borderRadius: 8, padding: "8px 14px", textDecoration: "none" }}
+          >
+            Export CSV
+          </a>
+        </div>
+      </div>
+
+      {runError && (
+        <div style={{ fontSize: 13, color: "#CC420B", backgroundColor: "#FCEDE4", border: "1px solid #F6D9CB", borderRadius: 8, padding: "10px 12px" }}>
+          {runError}
+        </div>
+      )}
+
+      {/* CO-06 — live pipeline while a run is active; a failed run keeps its
+          failing stage + error visible */}
+      {showPipeline && runStatus?.run && (
+        <Card>
+          <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Report pipeline</h3>
+          <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
+            {runStatus.run.stage === "queued"
+              ? "Starting…"
+              : runStatus.run.stage === "failed"
+                ? "The last report run failed."
+                : "Generating the migration report — this page updates live."}
+          </p>
+          <PipelineStages stages={reportStages(runStatus)} />
+        </Card>
+      )}
+
+      {!data && <Card><p style={{ fontSize: 14, color: "#A49C95" }}>Loading…</p></Card>}
+
+      {data && !data.run && (
+        <Card>
+          <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>No report run yet</h3>
+          <p style={{ fontSize: 13, color: "#6E6660" }}>
+            {data.kind === "example"
+              ? "Example workspaces are refreshed by the operator via `npm run report`."
+              : "Use “Run migration report” to analyze this workspace."}
+          </p>
+        </Card>
+      )}
+
+      {data && (
+        <>
+          {/* 1 — executive summary */}
+          {data.run && (
+            <Card>
+              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Executive summary</h3>
+              <p style={{ fontSize: 14, color: "#1B1817", lineHeight: 1.6, margin: 0 }}>
+                {data.executive_summary}
+              </p>
+              <p style={{ fontSize: 11, color: "#A49C95", marginTop: 10, marginBottom: 0 }}>
+                Generated prose (traced LLM call) — every number is injected from SQL and checked against
+                the run snapshot; a summary that invents numbers is rejected and replaced deterministically.
+              </p>
+            </Card>
+          )}
+
+          {/* 2 — run snapshot (frozen per run) */}
+          {data.run && snap && (
+            <Card>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 2 }}>
+                <h3 style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>Run snapshot</h3>
+                <span style={{ fontSize: 11, color: "#A49C95", fontFamily: "JetBrains Mono, monospace" }}>
+                  run {data.run.id.slice(0, 8)} · {String(data.run.finished_at).slice(0, 16).replace("T", " ")}
+                </span>
+              </div>
+              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 14 }}>
+                Frozen when this run finished — every number computed by SQL; Tier 3 never counted.
+                Source: <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{data.source}</span> ·{" "}
+                {data.run.objects_analyzed ?? snap.total_objects} objects analyzed · parse success {data.headline.parse_rate}
+              </p>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 16 }}>
+                <Stat label="Tier 1 (machine-verified)" value={snap.tiers["1"]} accent />
+                <Stat label="Tier 2 (evidence-linked)" value={snap.tiers["2"]} />
+                <Stat label="Affected objects" value={snap.affected_objects} />
+                <Stat
+                  label="Retirement candidates"
+                  value={snap.retirement_candidates === null ? "n/a" : snap.retirement_candidates}
+                />
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#6E6660", marginBottom: 8 }}>
+                  Migration risk grades
+                </div>
+                <GradeBar
+                  grades={{ ...snap.grades, Ungraded: snap.grades.Ungraded ?? 0 }}
+                  onClick={(g) => router.push(wsPath("objects", `?grade=${encodeURIComponent(g)}`))}
+                />
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "#6E6660", marginBottom: 6 }}>
+                    Usage data coverage
+                  </div>
+                  {snap.usage.rows === 0 ? (
+                    <p style={{ fontSize: 13, color: "#6E6660", margin: 0 }}>No usage data available.</p>
+                  ) : (
+                    <div style={{ fontSize: 18, fontWeight: 600, color: "#1B1817" }}>
+                      {snap.usage.coverage_pct}%
+                      <span style={{ fontSize: 12, fontWeight: 400, color: "#6E6660", marginLeft: 8 }}>
+                        {snap.usage.rows} of {snap.total_objects} objects
+                      </span>
+                      {snap.usage.simulated && (
+                        <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "2px 8px", verticalAlign: "middle" }}>
+                          SIMULATED
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: "#6E6660", marginBottom: 6 }}>
+                    Object categories
+                  </div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                    {snap.categories.map((c) => (
+                      <div key={c.category ?? "none"} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                        <span style={{ color: "#6E6660" }}>{categoryLabel(c.category)}</span>
+                        <span style={{ fontWeight: 600 }}>{Number(c.n).toLocaleString("en-US")}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {/* 3 — retirement candidates */}
+          <Card>
+            <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
+              Retirement candidates
+              {data.simulated_usage && (
+                <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "2px 8px" }}>
+                  SIMULATED USAGE DATA
+                </span>
+              )}
+            </h3>
+            <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
+              Pure SQL: zero calls in 24 months and no inbound references from other objects.
+            </p>
+            {!data.has_usage_data ? (
+              <p style={{ fontSize: 13, color: "#6E6660" }}>
+                No usage data is available for this workspace — retirement analysis requires execution statistics.
+              </p>
+            ) : data.retirement.length === 0 ? (
+              <p style={{ fontSize: 13, color: "#6E6660" }}>Usage data present; no objects met the retirement criteria.</p>
+            ) : (
+              <table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{ textAlign: "left", color: "#6E6660" }}>
+                    <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Object</th>
+                    <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Type</th>
+                    <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Calls (24m)</th>
+                    <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Last executed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.retirement.map((r) => (
+                    <tr key={r.name}>
+                      <td style={{ padding: "6px 8px", fontFamily: "JetBrains Mono, monospace" }}>
+                        <ObjectLink name={r.name} wsPath={wsPath} />
+                      </td>
+                      <td style={{ padding: "6px 8px" }}>{r.object_type}</td>
+                      <td style={{ padding: "6px 8px" }}>{r.call_count_24m}{r.simulated ? " (simulated)" : ""}</td>
+                      <td style={{ padding: "6px 8px" }}>{r.last_executed ? `${String(r.last_executed).slice(0, 10)}${r.simulated ? " (simulated)" : ""}` : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Card>
+
+          {/* 4 — Tier 1 grouped by rule */}
+          <Card>
+            <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
+              Tier 1 — machine-verified by deterministic validators
+            </h3>
+            <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
+              {tiered(1).length} findings, grouped by incompatibility rule — the rule&apos;s explanation and
+              replacement are stated once; every instance was confirmed by its validator on the cited line.
+            </p>
+            <Tier1Groups findings={tiered(1)} wsPath={wsPath} />
+          </Card>
+
+          {/* 5 — Tier 2 grouped by object */}
+          <Card>
+            <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
+              Tier 2 — evidence-linked, needs expert review
+            </h3>
+            <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
+              {tiered(2).length} findings, grouped by object — each citation was located verbatim in the
+              stored source; the interpretation is not machine-verified.
+            </p>
+            <Tier2Groups findings={tiered(2)} wsPath={wsPath} />
+          </Card>
+
+          {/* 6 — Tier 3 collapsed */}
+          <Card>
+            <button
+              onClick={() => setShowTier3((s) => !s)}
+              style={{ fontSize: 14, fontWeight: 600, background: "none", border: "none", cursor: "pointer", color: "#6E6660", padding: 0, fontFamily: "inherit" }}
+            >
+              {showTier3 ? "▾" : "▸"} Tier 3 — unverified observations ({tiered(3).length}) — collapsed, never in headline numbers
+            </button>
+            {showTier3 && <div style={{ marginTop: 12 }}><FlatFindingList findings={tiered(3)} /></div>}
+          </Card>
+
+          {debug && data.suppressed && (
+            <Card>
+              <button
+                onClick={() => setShowSuppressed((s) => !s)}
+                style={{ fontSize: 14, fontWeight: 600, background: "none", border: "none", cursor: "pointer", color: "#CC420B", padding: 0, fontFamily: "inherit" }}
+              >
+                {showSuppressed ? "▾" : "▸"} Suppressed findings ({data.suppressed.length}) — DEBUG VIEW, never in reports or exports
+              </button>
+              {showSuppressed && (
+                <div style={{ marginTop: 12 }}>
+                  <FlatFindingList findings={data.suppressed} showSuppression />
+                </div>
+              )}
+            </Card>
+          )}
+
+          {/* 7 — run history */}
+          {(runStatus?.history?.length ?? 0) > 0 && (
+            <Card>
+              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Run history</h3>
+              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
+                Numbers per run come from its frozen snapshot; findings are persisted for the latest run only.
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {runStatus!.history!.map((h, i) => (
+                  <RunHistoryRow key={h.id} entry={h} latest={i === 0} currentRunId={data.run?.id ?? null} />
+                ))}
+              </div>
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Map the persisted run stage + counters onto the 3 pipeline cards. */
+function reportStages(status: RunStatus): StageView[] {
+  const run = status.run!;
+  const tiers = status.tiers ?? {};
+  const tierTotal = (tiers["1"] ?? 0) + (tiers["2"] ?? 0) + (tiers["3"] ?? 0);
+  const pos = { queued: 0, analyzing: 1, validating: 2, rendering: 3, done: 4, failed: -1 }[run.stage];
+  const failedPos =
+    run.stage === "failed"
+      ? ({ queued: 1, analyzing: 1, validating: 2, rendering: 3 } as Record<string, number>)[run.failed_stage ?? "analyzing"] ?? 1
+      : null;
+
+  const mk = (key: string, title: string, stagePos: number, runningDetail: string, doneDetail: string): StageView => {
+    if (failedPos !== null) {
+      if (stagePos === failedPos) return { key, title, status: "failed", error: run.error ?? "unknown error" };
+      return stagePos < failedPos ? { key, title, status: "done", detail: doneDetail } : { key, title, status: "pending" };
+    }
+    if (pos > stagePos) return { key, title, status: "done", detail: doneDetail };
+    if (pos === stagePos) return { key, title, status: "running", detail: runningDetail };
+    return { key, title, status: "pending" };
+  };
+
+  return [
+    mk(
+      "analyze",
+      "Analyze",
+      1,
+      run.analyze_total != null ? `Analyzing objects… ${run.objects_done} of ${run.analyze_total}` : "Analyzing objects…",
+      run.analyze_total != null ? `${run.analyze_total} objects analyzed` : "analysis complete"
+    ),
+    mk(
+      "validate",
+      "Validate",
+      2,
+      "Running deterministic validators…",
+      tierTotal > 0 ? `Tier 1: ${tiers["1"] ?? 0} · Tier 2: ${tiers["2"] ?? 0}` : "validators complete"
+    ),
+    mk("deliver", "Deliver", 3, "Rendering report + executive summary…", "report ready below"),
+  ];
+}
+
+function Stat({ label, value, accent }: { label: string; value: number | string; accent?: boolean }) {
+  return (
+    <div>
+      <div style={{ fontSize: 22, fontWeight: 600, color: accent ? "#CC420B" : "#1B1817" }}>
+        {typeof value === "number" ? Number(value).toLocaleString("en-US") : value}
+      </div>
+      <div style={{ fontSize: 12, color: "#6E6660" }}>{label}</div>
+    </div>
+  );
+}
+
+function ObjectLink({ name, wsPath }: { name: string; wsPath: (tab: string, qs?: string) => string }) {
+  return (
+    <Link
+      href={wsPath("objects", `?focus=${encodeURIComponent(name)}`)}
+      style={{ color: "#1B1817", textDecoration: "none", borderBottom: "1px dotted #A49C95" }}
+    >
+      {name}
+    </Link>
+  );
+}
+
+function Chip({ children }: { children: React.ReactNode }) {
+  return (
+    <span style={{ fontSize: 11, fontWeight: 600, fontFamily: "DM Sans, sans-serif", color: "#6E6660", backgroundColor: "#F0EDE8", borderRadius: 6, padding: "1px 7px", whiteSpace: "nowrap" }}>
+      {children}
+    </span>
+  );
+}
+
+function EvidenceSnippet({ f }: { f: Finding }) {
+  if (!f.evidence) return null;
+  return (
+    <pre style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: 8, marginTop: 6, whiteSpace: "pre-wrap" }}>
+      {f.evidence_file ? `${f.evidence_file}:${f.evidence_line}\n` : ""}{f.evidence}
+    </pre>
+  );
+}
+
+/** Preserve the incoming (already sorted) order while grouping. */
+function groupBy<T>(rows: T[], key: (r: T) => string): [string, T[]][] {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const k = key(row);
+    const list = groups.get(k) ?? [];
+    list.push(row);
+    groups.set(k, list);
+  }
+  return [...groups.entries()];
+}
+
+/** Tier 1 — one block per rule: title, SAP Note, explanation, replacement
+ *  stated once; compact instances beneath. */
+function Tier1Groups({ findings, wsPath }: { findings: Finding[]; wsPath: (tab: string, qs?: string) => string }) {
+  if (findings.length === 0) return <p style={{ fontSize: 13, color: "#6E6660" }}>None.</p>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      {groupBy(findings, (f) => f.rule_id ?? "(no rule)").map(([ruleId, list]) => {
+        const first = list[0];
+        return (
+          <div key={ruleId} style={{ borderLeft: "3px solid #F04E0D", paddingLeft: 12 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, color: "#1B1817" }}>
+              {first.rule_title ?? ruleId}
+              <span style={{ fontWeight: 400, color: "#6E6660" }}> · {list.length} finding{list.length === 1 ? "" : "s"}</span>
+              {first.sap_note && (
+                <>
+                  {" · "}
+                  {first.source_url ? (
+                    <a href={first.source_url} target="_blank" rel="noreferrer" style={{ color: "#CC420B", fontWeight: 600 }}>
+                      SAP Note {first.sap_note}
+                    </a>
+                  ) : (
+                    <span style={{ color: "#6E6660", fontWeight: 400 }}>SAP Note {first.sap_note}</span>
+                  )}
+                </>
+              )}
+            </div>
+            {first.rule_description && (
+              <p style={{ fontSize: 12.5, color: "#6E6660", marginTop: 4, marginBottom: 0 }}>{first.rule_description}</p>
+            )}
+            {first.replacement && (
+              <div style={{ fontSize: 12, color: "#1B1817", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "6px 10px", marginTop: 6, display: "inline-block" }}>
+                <span style={{ fontWeight: 600, color: "#CC420B" }}>Replacement: </span>
+                {first.replacement}
+              </div>
+            )}
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
+              {list.map((f, i) => (
+                <div key={i}>
+                  <div style={{ fontSize: 13, fontWeight: 600, fontFamily: "JetBrains Mono, monospace", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <ObjectLink name={f.object_name} wsPath={wsPath} />
+                    <Chip>{categoryLabel(f.category)}</Chip>
+                    {(f.process_areas ?? []).map((a) => (
+                      <Chip key={a}>{a}</Chip>
+                    ))}
+                    {f.evidence_file && (
+                      <span style={{ fontSize: 11, fontWeight: 400, color: "#A49C95" }}>
+                        {f.evidence_file}:{f.evidence_line}
+                      </span>
+                    )}
+                  </div>
+                  {f.evidence && (
+                    <pre style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: 8, marginTop: 4, whiteSpace: "pre-wrap" }}>
+                      {f.evidence}
+                    </pre>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Tier 2 — one block per object: header with chips, compact finding entries. */
+function Tier2Groups({ findings, wsPath }: { findings: Finding[]; wsPath: (tab: string, qs?: string) => string }) {
+  if (findings.length === 0) return <p style={{ fontSize: 13, color: "#6E6660" }}>None.</p>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      {groupBy(findings, (f) => f.object_name).map(([objectName, list]) => {
+        const first = list[0];
+        return (
+          <div key={objectName} style={{ borderLeft: "3px solid #A49C95", paddingLeft: 12 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 600, fontFamily: "JetBrains Mono, monospace", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <ObjectLink name={objectName} wsPath={wsPath} />
+              <Chip>{categoryLabel(first.category)}</Chip>
+              {(first.process_areas ?? []).map((a) => (
+                <Chip key={a}>{a}</Chip>
+              ))}
+              <span style={{ fontSize: 12, fontWeight: 400, fontFamily: "DM Sans, sans-serif", color: "#6E6660" }}>
+                {list.length} finding{list.length === 1 ? "" : "s"}
+              </span>
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+              {list.map((f, i) => (
+                <div key={i}>
+                  <div style={{ fontSize: 13, fontWeight: 600, color: "#1B1817" }}>
+                    {f.title}
+                    {f.sap_note && <span style={{ fontWeight: 400, color: "#6E6660" }}> · SAP Note {f.sap_note}</span>}
+                  </div>
+                  <div style={{ fontSize: 12, color: "#6E6660", marginTop: 2, whiteSpace: "pre-wrap" }}>{f.detail}</div>
+                  <EvidenceSnippet f={f} />
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Flat list — Tier 3 + the suppressed debug view. */
+function FlatFindingList({ findings, showSuppression }: { findings: Finding[]; showSuppression?: boolean }) {
+  if (findings.length === 0) return <p style={{ fontSize: 13, color: "#6E6660" }}>None.</p>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {findings.map((f, i) => (
+        <div key={i} style={{ borderLeft: `3px solid ${f.tier === 1 ? "#F04E0D" : f.tier === 2 ? "#A49C95" : "#E8E2DB"}`, paddingLeft: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, fontFamily: "JetBrains Mono, monospace" }}>{f.object_name}</div>
+          <div style={{ fontSize: 13, color: "#1B1817", marginTop: 2 }}>{f.title}</div>
+          {showSuppression && f.suppression_reason && (
+            <div style={{ fontSize: 12, color: "#CC420B", marginTop: 2 }}>Suppressed: {f.suppression_reason}</div>
+          )}
+          <div style={{ fontSize: 12, color: "#6E6660", marginTop: 2, whiteSpace: "pre-wrap" }}>{f.detail}</div>
+          <EvidenceSnippet f={f} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function RunHistoryRow({ entry, latest, currentRunId }: { entry: HistoryEntry; latest: boolean; currentRunId: string | null }) {
+  const when = String(entry.finished_at ?? entry.started_at).slice(0, 16).replace("T", " ");
+  const status =
+    entry.stage === "done" ? "done" : entry.stage === "failed" ? "failed" : "running";
+  const statusColor = status === "done" ? "#6E6660" : status === "failed" ? "#CC420B" : "#F04E0D";
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 13, padding: "8px 10px", border: "1px solid #E8E2DB", borderRadius: 8, backgroundColor: "#FFFFFF" }}>
+      <span style={{ fontFamily: "JetBrains Mono, monospace", color: "#6E6660", whiteSpace: "nowrap" }}>{when}</span>
+      <span style={{ fontSize: 11, fontWeight: 600, color: statusColor, backgroundColor: status === "failed" ? "#FCEDE4" : "#F0EDE8", borderRadius: 6, padding: "1px 7px" }}>
+        {status.toUpperCase()}
+      </span>
+      {(latest || entry.id === currentRunId) && entry.stage === "done" && (
+        <span style={{ fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "1px 7px" }}>
+          LATEST
+        </span>
+      )}
+      <span style={{ flex: 1, minWidth: 0, color: "#6E6660", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {entry.stage === "failed"
+          ? entry.error ?? "failed"
+          : [
+              entry.objects_analyzed != null ? `${entry.objects_analyzed} objects analyzed` : null,
+              entry.tier1 != null ? `Tier 1: ${entry.tier1}` : null,
+              entry.tier2 != null ? `Tier 2: ${entry.tier2}` : null,
+              entry.retirement != null ? `retirement: ${entry.retirement}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "no snapshot recorded (pre-restructure run)"}
+      </span>
+      <span style={{ fontSize: 11, color: "#A49C95", fontFamily: "JetBrains Mono, monospace" }}>{entry.id.slice(0, 8)}</span>
+    </div>
+  );
+}

@@ -12,7 +12,11 @@
  *     and never at Tier 1;
  *  3. zero suppressed findings are displayed;
  *  4. no duplicate object+line+rule rows;
- *  5. the report metadata header is complete.
+ *  5. the report metadata header is complete;
+ *  6. report restructure: the run freezes a snapshot + executive summary
+ *     (prose passes the numeric guard against the SQL numbers), findings are
+ *     ordered Tier 1 by rule / Tier 2 by object, and the MD/CSV renderers
+ *     follow the restructured section order with unchanged CSV columns.
  *
  * Run with `npm run golden` (needs .env.local; a few Sonnet calls).
  */
@@ -20,6 +24,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { closePool, query } from "../lib/db/client";
 import { getReportData, type ReportData } from "../lib/report/data";
 import { runReport, type RunReportResult } from "../lib/report/job";
+import { renderCsv, renderMarkdown } from "../lib/report/render";
+import { summaryPassesNumericGuard, topRiskAreas, type RunSnapshot } from "../lib/report/summary";
 
 const WORKSPACE = "example-manufacturer";
 const HOLD_OUT = "ZCL_GM_MATNR_COMPAT";
@@ -153,5 +159,107 @@ describe("golden report — example-manufacturer", () => {
     expect(rows.every((r) => r.grade !== null)).toBe(true); // no ungraded after a run
     expect(rows.find((r) => r.name === "ZGM_LEGACY_MB01_BATCH")?.grade).toBe("D");
     expect(rows.find((r) => r.name === HOLD_OUT)?.grade).toBe("B");
+  });
+
+  // ---- report restructure: frozen snapshot + executive summary ----
+
+  it("freezes snapshot and executive summary on the run row itself", async () => {
+    const [row] = await query<{ snapshot: RunSnapshot | null; executive_summary: string | null }>(
+      `select snapshot, executive_summary from report_runs where id = $1`,
+      [result.runId]
+    );
+    expect(row.snapshot).not.toBeNull();
+    expect(row.executive_summary).toBeTruthy();
+    // getReportData must serve exactly the frozen values, not recomputations
+    expect(data.snapshot).toEqual(row.snapshot);
+    expect(data.executive_summary).toBe(row.executive_summary);
+  });
+
+  it("snapshot numbers match the SQL headline + grade expectations", () => {
+    const snap = data.snapshot!;
+    expect(snap.tiers["1"]).toBe(data.headline.tier1);
+    expect(snap.tiers["2"]).toBe(data.headline.tier2);
+    expect(snap.tiers["3"]).toBe(data.headline.tier3);
+    expect(snap.affected_objects).toBe(data.headline.affected_objects);
+    expect(snap.total_objects).toBe(data.headline.total_objects);
+    expect(snap.grades.D).toBe(1);
+    expect(snap.grades.C).toBe(5);
+    expect((snap.grades.A ?? 0) + (snap.grades.B ?? 0)).toBe(7);
+    expect(snap.usage.simulated).toBe(true);
+    expect(snap.retirement_candidates).toBe(data.retirement.length);
+    expect(snap.categories.length).toBeGreaterThan(0);
+  });
+
+  it("executive summary is 3–5 sentences and passes the numeric guard", async () => {
+    const summary = data.executive_summary!;
+    const sentences = (summary.match(/[.!?](\s|$)/g) ?? []).length;
+    expect(sentences).toBeGreaterThanOrEqual(3);
+    expect(sentences).toBeLessThanOrEqual(5);
+    const top = await topRiskAreas(result.runId);
+    // every number in the prose is on the SQL allow-list AND the load-bearing
+    // numbers (objects analyzed, Tier-1/2 counts, retirement) are present
+    expect(
+      summaryPassesNumericGuard(summary, data.snapshot!, data.run!.objects_analyzed!, top)
+    ).toBe(true);
+  });
+
+  it("orders findings Tier 1 by rule, Tier 2 by object; Tier 1 carries rule metadata", () => {
+    const tier1 = data.findings.filter((f) => f.tier === 1);
+    const tier2 = data.findings.filter((f) => f.tier === 2);
+    expect(tier1.map((f) => f.rule_id)).toEqual([...tier1.map((f) => f.rule_id)].sort());
+    expect(tier2.map((f) => f.object_name)).toEqual([...tier2.map((f) => f.object_name)].sort());
+    for (const f of tier1) {
+      expect(f.rule_title, `rule metadata missing for ${f.rule_id}`).toBeTruthy();
+      expect(f.rule_description).toBeTruthy();
+    }
+    // Tier 1 precedes Tier 2 precedes Tier 3 in the shared row order
+    const tiers = data.findings.map((f) => f.tier);
+    expect(tiers).toEqual([...tiers].sort((a, b) => a - b));
+  });
+
+  it("markdown export follows the restructured section order", () => {
+    const md = renderMarkdown(data);
+    const order = [
+      "## Report metadata",
+      "## Executive summary",
+      "## Run snapshot",
+      "## Retirement candidates",
+      "## Tier 1 — machine-verified",
+      "## Tier 2 — evidence-linked",
+    ];
+    const positions = order.map((h) => md.indexOf(h));
+    for (const [i, pos] of positions.entries()) {
+      expect(pos, `section missing: ${order[i]}`).toBeGreaterThan(-1);
+    }
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    // the executive summary prose itself is embedded verbatim
+    expect(md).toContain(data.executive_summary!);
+    // Tier 1 states each rule's replacement once per rule group, not per instance
+    const mkpfReplacements = data.findings.filter(
+      (f) => f.tier === 1 && f.rule_id === "mkpf-mseg-matdoc"
+    );
+    if (mkpfReplacements.length > 1 && mkpfReplacements[0].replacement) {
+      const tier1Part = md.slice(md.indexOf("## Tier 1"), md.indexOf("## Tier 2"));
+      const occurrences = tier1Part.split(mkpfReplacements[0].replacement).length - 1;
+      expect(occurrences).toBe(1);
+    }
+  });
+
+  it("csv export keeps the unchanged column set", () => {
+    const csv = renderCsv(data);
+    const header = csv.split("\n").find((l) => !l.startsWith("#"))!;
+    expect(header).toBe(
+      "tier,object,object_type,process_areas,title,sap_note,evidence_file,evidence_line,evidence,validator,validator_passed,replacement"
+    );
+    // count logical CSV records (evidence cells are quoted multi-line) —
+    // a physical line starts a new record only when not inside quotes
+    let records = 0;
+    let inQuotes = false;
+    for (const line of csv.trim().split("\n")) {
+      if (!inQuotes && line.startsWith("#")) continue; // metadata comments
+      if (!inQuotes) records++;
+      if (((line.match(/"/g) ?? []).length) % 2 === 1) inQuotes = !inQuotes;
+    }
+    expect(records - 1).toBe(data.findings.length); // minus the header row
   });
 });

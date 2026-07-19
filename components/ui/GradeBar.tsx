@@ -1,0 +1,57 @@
+"use client";
+
+import { GRADE_COLORS } from "./GradeBadge";
+
+export const GRADE_ORDER = ["A", "B", "C", "D", "Ungraded"] as const;
+
+/**
+ * Horizontal stacked bar of the grade distribution. Sequential orange ramp
+ * (light → dark = rising risk), 2px surface gaps between segments; the legend
+ * below carries letter + count so identity is never color-alone. Used by the
+ * workspace Overview tab and the report's Run Snapshot.
+ */
+export default function GradeBar({
+  grades,
+  onClick,
+}: {
+  grades: Record<string, number>;
+  onClick?: (g: string) => void;
+}) {
+  const total = GRADE_ORDER.reduce((a, g) => a + (grades[g] ?? 0), 0);
+  if (total === 0) return <p style={{ fontSize: 13, color: "#6E6660" }}>No objects.</p>;
+  const interactive = !!onClick;
+  return (
+    <>
+      <div style={{ display: "flex", gap: 2, height: 28, borderRadius: 6, overflow: "hidden" }}>
+        {GRADE_ORDER.filter((g) => (grades[g] ?? 0) > 0).map((g) => (
+          <button
+            key={g}
+            onClick={() => onClick?.(g)}
+            title={`${g}: ${grades[g].toLocaleString("en-US")} objects${interactive ? " — show in list" : ""}`}
+            style={{
+              flexGrow: grades[g],
+              flexBasis: 0,
+              minWidth: 14,
+              border: "none",
+              cursor: interactive ? "pointer" : "default",
+              backgroundColor: GRADE_COLORS[g].bg,
+              padding: 0,
+            }}
+          />
+        ))}
+      </div>
+      <div style={{ display: "flex", gap: 14, marginTop: 10, flexWrap: "wrap" }}>
+        {GRADE_ORDER.map((g) => (
+          <button
+            key={g}
+            onClick={() => onClick?.(g)}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "#6E6660", background: "none", border: "none", cursor: interactive ? "pointer" : "default", padding: 0, fontFamily: "inherit" }}
+          >
+            <span style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: GRADE_COLORS[g].bg }} />
+            {g === "Ungraded" ? "Ungraded" : g} · {(grades[g] ?? 0).toLocaleString("en-US")}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

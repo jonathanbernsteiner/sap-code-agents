@@ -1,0 +1,231 @@
+/**
+ * Report renderers (MD/CSV) — shared between the export API and the golden
+ * test, so the exported structure is regression-gated. Pure formatting over
+ * lib/report/data.ts: no LLM anywhere near the numbers.
+ *
+ * Section order (report restructure, identical on-screen and in MD):
+ *   metadata → executive summary → run snapshot → retirement candidates →
+ *   Tier 1 grouped by rule → Tier 2 grouped by object → Tier 3.
+ * CSV: columns unchanged; rows follow the same order (data.findings is
+ * already sorted Tier 1 by rule, Tier 2/3 by object).
+ */
+import { PRODUCT_NAME } from "../config";
+import {
+  gradeDistributionLine,
+  retirementStatement,
+  type ReportData,
+  type ReportFindingRow,
+} from "./data";
+
+const CATEGORY_LABELS: Record<string, string> = {
+  abap: "ABAP programs & classes",
+  enhancement: "Enhancements",
+  custom_table: "Custom tables",
+  interface: "Interfaces",
+};
+
+export function categoryLabel(category: string | null): string {
+  return CATEGORY_LABELS[category ?? ""] ?? category ?? "Uncategorized";
+}
+
+function usageStatus(data: ReportData): string {
+  if (!data.has_usage_data) return "none available";
+  return data.simulated_usage ? "present — SIMULATED (deterministically generated demo data)" : "present";
+}
+
+function metadataPairs(data: ReportData): [string, string][] {
+  return [
+    ["Workspace", data.workspace],
+    ["Source", data.source],
+    ["Generated at", data.run ? new Date(data.run.finished_at).toISOString() : "no report run recorded"],
+    ["Report run ID", data.run?.id ?? "n/a"],
+    ["Objects analyzed", String(data.run?.objects_analyzed ?? data.headline.total_objects)],
+    ["Parse success rate", data.headline.parse_rate],
+    ["Usage data", usageStatus(data)],
+    ["Risk grades", gradeDistributionLine(data)],
+  ];
+}
+
+/** Stable grouping helper that preserves the incoming (already sorted) order. */
+function groupBy<T>(rows: T[], key: (r: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const k = key(row);
+    const list = groups.get(k) ?? [];
+    list.push(row);
+    groups.set(k, list);
+  }
+  return groups;
+}
+
+function evidenceBlock(f: ReportFindingRow): string {
+  if (!f.evidence) return "";
+  const loc = `${f.evidence_file ?? "quote not located"}${f.evidence_line ? `:${f.evidence_line}` : ""}`;
+  const quoted = f.evidence
+    .split("\n")
+    .map((l) => `> ${l}`)
+    .join("\n");
+  return `> \`${loc}\`\n>\n> \`\`\`abap\n${quoted}\n> \`\`\`\n\n`;
+}
+
+function instanceLine(f: ReportFindingRow): string {
+  const chips = [categoryLabel(f.category), ...(f.process_areas ?? [])].join(" · ");
+  const loc = f.evidence_file ? ` — \`${f.evidence_file}:${f.evidence_line}\`` : "";
+  return `**${f.object_name}** (${chips})${loc}\n\n${evidenceBlock(f)}`;
+}
+
+/** Tier 1 — grouped by rule: title, SAP Note, explanation and replacement
+ *  stated once; beneath it the compact instances. */
+function tier1Section(rows: ReportFindingRow[]): string | null {
+  if (rows.length === 0) return null;
+  const groups = groupBy(rows, (f) => f.rule_id ?? "(no rule)");
+  const body = [...groups.entries()]
+    .map(([ruleId, list]) => {
+      const first = list[0];
+      const note = first.sap_note
+        ? first.source_url
+          ? ` — SAP Note ${first.sap_note} (${first.source_url}), verified`
+          : ` — SAP Note ${first.sap_note}`
+        : "";
+      const header = `### ${first.rule_title ?? ruleId}${note} · ${list.length} finding${list.length === 1 ? "" : "s"}`;
+      const explanation = first.rule_description ? `${first.rule_description}\n\n` : "";
+      const replacement = first.replacement ? `Replacement: ${first.replacement}\n\n` : "";
+      return `${header}\n\n${explanation}${replacement}${list.map(instanceLine).join("")}`;
+    })
+    .join("\n");
+  return (
+    `## Tier 1 — machine-verified by deterministic validators (${rows.length})\n\n` +
+    `Grouped by incompatibility rule. Every finding below was confirmed by the rule's deterministic validator on the cited line.\n\n` +
+    body
+  );
+}
+
+/** Tier 2 — grouped by object: object header, findings as compact entries. */
+function tier2Section(rows: ReportFindingRow[]): string | null {
+  if (rows.length === 0) return null;
+  const groups = groupBy(rows, (f) => f.object_name);
+  const body = [...groups.entries()]
+    .map(([objectName, list]) => {
+      const first = list[0];
+      const chips = [categoryLabel(first.category), ...(first.process_areas ?? [])].join(" · ");
+      const entries = list
+        .map(
+          (f) =>
+            `**${f.title}**${f.sap_note ? ` — SAP Note ${f.sap_note}` : ""}\n\n${f.detail}\n\n${evidenceBlock(f)}`
+        )
+        .join("");
+      return `### ${objectName} (${chips})\n\n${entries}`;
+    })
+    .join("\n");
+  return (
+    `## Tier 2 — evidence-linked, needs expert review (${rows.length})\n\n` +
+    `Grouped by object. Each citation was located verbatim in the stored source; the interpretation is not machine-verified.\n\n` +
+    body
+  );
+}
+
+function tier3Section(rows: ReportFindingRow[]): string | null {
+  if (rows.length === 0) return null;
+  const body = rows
+    .map((f) => `### ${f.object_name} — ${f.title}\n\n${f.detail}\n\n${evidenceBlock(f)}`)
+    .join("\n");
+  return (
+    `## Tier 3 — unverified observations (${rows.length})\n\n` +
+    `Never counted in headline numbers; the citations could not be located verbatim in the stored source.\n\n` +
+    body
+  );
+}
+
+function runSnapshotSection(data: ReportData): string {
+  const snap = data.snapshot;
+  if (!snap) return `## Run snapshot\n\nNo report run yet — the snapshot freezes once a run finishes.`;
+  const sim = snap.usage.simulated ? " — SIMULATED" : "";
+  const usage =
+    snap.usage.rows === 0
+      ? "none available"
+      : `${snap.usage.coverage_pct}% (${snap.usage.rows} of ${snap.total_objects} objects)${sim}`;
+  const categories = snap.categories
+    .map((c) => `${categoryLabel(c.category)}: ${c.n}`)
+    .join(" · ");
+  const retirement =
+    snap.retirement_candidates === null ? "n/a — no usage data" : String(snap.retirement_candidates);
+  return `## Run snapshot
+
+Frozen when this run finished — every number computed by SQL, Tier 3 never counted.
+
+| Metric | Value |
+| --- | --- |
+| Tier 1 findings (machine-verified) | ${snap.tiers["1"]} |
+| Tier 2 findings (evidence-linked) | ${snap.tiers["2"]} |
+| Affected objects (Tier 1+2) | ${snap.affected_objects} |
+| Total objects | ${snap.total_objects} |
+| Risk grades | ${gradeDistributionLine(data)} |
+| Usage data coverage | ${usage} |
+| Object categories | ${categories} |
+| Retirement candidates${snap.usage.simulated ? " (simulated usage)" : ""} | ${retirement} |`;
+}
+
+function retirementSection(data: ReportData): string {
+  const note = retirementStatement(data);
+  const body = note
+    ? note
+    : `Objects with zero executions in 24 months and no inbound references from other objects.\n\n` +
+      `| Object | Type | Calls (24m) | Last executed |\n| --- | --- | --- | --- |\n` +
+      data.retirement
+        .map(
+          (r) =>
+            `| ${r.name} | ${r.object_type} | ${r.call_count_24m}${r.simulated ? " (simulated)" : ""} | ${
+              r.last_executed ? `${r.last_executed}${r.simulated ? " (simulated)" : ""}` : "—"
+            } |`
+        )
+        .join("\n");
+  return `## Retirement candidates (pure SQL)${data.retirement.length && data.simulated_usage ? " — SIMULATED usage data" : ""}\n\n${body}`;
+}
+
+export function renderMarkdown(data: ReportData): string {
+  const byTier = (t: number) => data.findings.filter((f) => f.tier === t);
+
+  const sections = [
+    `## Executive summary\n\n${
+      data.executive_summary ??
+      "No report run yet — the executive summary is generated when a run finishes."
+    }`,
+    runSnapshotSection(data),
+    retirementSection(data),
+    tier1Section(byTier(1)),
+    tier2Section(byTier(2)),
+    tier3Section(byTier(3)),
+  ].filter(Boolean);
+
+  return `# S/4HANA migration report — ${data.workspace}
+
+Generated by ${PRODUCT_NAME}. All counts are computed by SQL; Tier 3 items are
+unverified observations and are **excluded from headline numbers**.
+${data.simulated_usage ? `\n> **Note:** usage statistics in this workspace are **SIMULATED** (deterministically generated demo data).\n` : ""}
+## Report metadata
+
+| Field | Value |
+| --- | --- |
+${metadataPairs(data)
+  .map(([k, v]) => `| ${k} | ${v} |`)
+  .join("\n")}
+
+${sections.join("\n\n")}
+`;
+}
+
+export function renderCsv(data: ReportData): string {
+  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const meta = metadataPairs(data).map(([k, v]) => `# ${k}: ${v}`);
+  const lines = [
+    `# S/4HANA migration report — generated by ${PRODUCT_NAME}`,
+    ...meta,
+    "tier,object,object_type,process_areas,title,sap_note,evidence_file,evidence_line,evidence,validator,validator_passed,replacement",
+    ...data.findings.map((f) =>
+      [f.tier, f.object_name, f.object_type, (f.process_areas ?? []).join("; "), f.title, f.sap_note, f.evidence_file, f.evidence_line, f.evidence, f.validator, f.validator_passed, f.replacement]
+        .map(esc)
+        .join(",")
+    ),
+  ];
+  return lines.join("\n") + "\n";
+}

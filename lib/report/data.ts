@@ -6,12 +6,28 @@
  *  - suppressed findings never appear (debug view requests them explicitly)
  *  - SAP Note numbers render only for rules with source_status = 'verified'
  *  - headline numbers are SQL over the findings table; Tier 3 never counted
+ *  - the executive summary and run snapshot are the FROZEN per-run values
+ *    stored by the report job; for runs predating the restructure they are
+ *    recomputed with the same SQL / deterministic template
+ *
+ * Section order (report restructure): executive summary → run snapshot →
+ * retirement candidates → Tier 1 grouped by rule → Tier 2 grouped by object
+ * → Tier 3. The findings ordering below matches: Tier 1 sorts by rule first,
+ * Tier 2/3 by object.
  */
 import { query } from "../db/client";
+import {
+  buildFallbackSummary,
+  computeSnapshot,
+  topRiskAreas,
+  type RunSnapshot,
+} from "./summary";
 
 export interface ReportFindingRow {
   object_name: string;
   object_type: string;
+  /** the object's category (abap | enhancement | custom_table | interface) */
+  category: string | null;
   rule_id: string | null;
   tier: number;
   title: string;
@@ -26,6 +42,10 @@ export interface ReportFindingRow {
   simplification_item: string | null;
   source_url: string | null;
   replacement: string | null;
+  /** seeded rule reference data — lets Tier 1 render per-rule groups that
+   *  state title/explanation/replacement once */
+  rule_title: string | null;
+  rule_description: string | null;
   /** CO-05: the finding's object's process areas (derived, may be empty) */
   process_areas: string[] | null;
 }
@@ -45,8 +65,13 @@ export interface ReportData {
   simulated_usage: boolean;
   has_usage_data: boolean;
   run: { id: string; finished_at: string; objects_analyzed: number | null } | null;
-  /** CO-04: Migration Risk Grade distribution from the object_risk_grades
-   *  view (null until a report run exists — objects are then ungraded) */
+  /** generated prose (numbers injected from the snapshot, guard-checked);
+   *  null only when there is no finished run */
+  executive_summary: string | null;
+  /** the run's frozen numbers; null only when there is no finished run */
+  snapshot: RunSnapshot | null;
+  /** CO-04: Migration Risk Grade distribution of the run (from the snapshot;
+   *  null until a report run exists — objects are then ungraded) */
   grades: { A: number; B: number; C: number; D: number } | null;
   headline: {
     tier1: number;
@@ -73,8 +98,14 @@ export async function getReportData(
   );
   if (!ws) return null;
 
-  const [run] = await query<{ id: string; finished_at: string; objects_analyzed: number | null }>(
-    `select id, finished_at, objects_analyzed from report_runs
+  const [run] = await query<{
+    id: string;
+    finished_at: string;
+    objects_analyzed: number | null;
+    executive_summary: string | null;
+    snapshot: RunSnapshot | null;
+  }>(
+    `select id, finished_at, objects_analyzed, executive_summary, snapshot from report_runs
      where workspace_id = $1 and finished_at is not null
      order by finished_at desc limit 1`,
     [ws.id]
@@ -96,23 +127,29 @@ export async function getReportData(
   );
 
   const findingColumns = `
-     select o.name as object_name, o.object_type, f.rule_id, f.tier, f.title, f.detail,
+     select o.name as object_name, o.object_type, o.category, f.rule_id, f.tier, f.title, f.detail,
             f.evidence_file, f.evidence_line, f.evidence, f.validator, f.validator_passed,
             f.suppression_reason,
             case when r.source_status = 'verified' then r.sap_note else null end as sap_note,
             case when r.source_status = 'verified' then r.simplification_item else null end as simplification_item,
             case when r.source_status = 'verified' then r.source_url else null end as source_url,
             r.replacement,
+            r.title as rule_title,
+            r.description as rule_description,
             (select array_agg(pa.process_area order by pa.process_area)
              from object_process_areas pa where pa.object_id = o.id) as process_areas
      from findings f
      join objects o on o.id = f.object_id
      left join incompatibility_rules r on r.id = f.rule_id`;
 
+  // Tier 1 renders grouped by rule, Tier 2/3 grouped by object — the row
+  // order IS the display/export order.
   const findings = await query<ReportFindingRow>(
     `${findingColumns}
      where f.workspace_id = $1 and not f.suppressed
-     order by f.tier, f.rule_id nulls last, o.name, f.evidence_line`,
+     order by f.tier,
+              case when f.tier = 1 then f.rule_id end nulls last,
+              o.name, f.evidence_line nulls last`,
     [ws.id]
   );
 
@@ -126,16 +163,26 @@ export async function getReportData(
     [ws.id]
   );
 
-  let grades: ReportData["grades"] = null;
+  // Frozen per-run values; for pre-restructure runs without them, recompute
+  // with the same SQL / deterministic template (findings only exist for the
+  // latest run, so the recomputation states exactly what that run found).
+  let snapshot: RunSnapshot | null = null;
+  let executiveSummary: string | null = null;
   if (run) {
-    grades = { A: 0, B: 0, C: 0, D: 0 };
-    const gradeRows = await query<{ grade: string | null; n: string }>(
-      `select grade, count(*) as n from object_risk_grades
-       where workspace_id = $1 and grade is not null group by grade`,
-      [ws.id]
-    );
-    for (const g of gradeRows) grades[g.grade as keyof typeof grades] = Number(g.n);
+    snapshot = run.snapshot ?? (await computeSnapshot(ws.id, run.id));
+    const analyzed = run.objects_analyzed ?? snapshot.total_objects;
+    executiveSummary =
+      run.executive_summary ?? buildFallbackSummary(snapshot, analyzed, await topRiskAreas(run.id));
   }
+
+  const grades: ReportData["grades"] = snapshot
+    ? {
+        A: snapshot.grades.A ?? 0,
+        B: snapshot.grades.B ?? 0,
+        C: snapshot.grades.C ?? 0,
+        D: snapshot.grades.D ?? 0,
+      }
+    : null;
 
   const total = Number(headline.total);
   const parseOk = Number(headline.parse_ok);
@@ -145,7 +192,9 @@ export async function getReportData(
     kind: ws.kind,
     simulated_usage: ws.simulated_usage,
     has_usage_data: Number(headline.usage_rows) > 0,
-    run: run ?? null,
+    run: run ? { id: run.id, finished_at: run.finished_at, objects_analyzed: run.objects_analyzed } : null,
+    executive_summary: executiveSummary,
+    snapshot,
     grades,
     headline: {
       tier1: Number(headline.tier1),

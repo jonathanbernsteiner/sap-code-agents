@@ -46,7 +46,7 @@ export default function ResetPasswordPage() {
       setBusy(false);
       return;
     }
-    router.push("/overview");
+    router.push("/workspaces");
     router.refresh();
   }
 

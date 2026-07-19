@@ -47,6 +47,52 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~19:20 — **Two-part restructure: workspace tabs + report
+  restructure.**
+  **Part A (workspace tabs):** sidebar reduced to Workspaces/Chat/Settings
+  (company avatar → /workspaces); new routes `/w/[id]/{overview,objects,report}`
+  ([id] = workspace name, globally unique slug) with a shared header (name +
+  EXAMPLE/source/SIMULATED badges + breadcrumb) and an underline tab row —
+  every tab deep-linkable, content area scrolls under a fixed header. Per-page
+  WorkspacePicker dropdowns removed from Overview/Objects/Report (workspace
+  now comes from the route; chat keeps its picker as a global surface).
+  Legacy `/overview|/objects|/report` are client redirects preserving query
+  strings (?focus/?grade/?area) via localStorage workspace → `/w/…`;
+  middleware/auth-callback/login/invite/reset defaults now `/workspaces`.
+  Top bar titles the open workspace and scopes ⌘K search to it (results →
+  `/w/<ws>/objects?focus=`).
+  **Part B (report restructure):** migration 009 adds `report_runs.snapshot`
+  (jsonb) + `executive_summary`; the job freezes the snapshot by SQL at run
+  end (grades from object_risk_grades after finished_at, usage coverage incl.
+  simulated flag, category counts, tier counts, retirement) and generates the
+  executive summary via one traced Haiku call (`exec_summary` trace kind)
+  whose prose passes a deterministic numeric guard — every number must be on
+  the SQL allow-list and the load-bearing ones present, else the deterministic
+  template is used (also the skip-LLM + pre-restructure fallback; backfill in
+  009 froze snapshots for each workspace's latest finished run). New section
+  order everywhere (page + MD export): Executive summary → Run snapshot →
+  Retirement candidates → Tier 1 grouped by rule (rule title/SAP Note/
+  explanation/replacement stated once; compact instances: object link ·
+  category+process chips · file:line · snippet) → Tier 2 grouped by object →
+  Tier 3 collapsed. Renderers moved to `lib/report/render.ts` (shared with
+  the golden test); CSV columns unchanged, rows follow the new order. Run
+  history list on the Report tab (last 20 runs from `/api/report/run` GET
+  with per-run frozen tier/retirement counts, LATEST/FAILED badges).
+  **Gates:** tsc clean · lint clean · tests 63/63 · isolated build green
+  (`NEXT_DIST_DIR=.next-build`) · migration 009 applied (snapshot backfill
+  verified: example-manufacturer D=1 C=5, open-source-abap A=627 B=1) ·
+  **golden 17/17** (new assertions: snapshot+summary frozen on the run row
+  and served verbatim by getReportData; snapshot matches SQL headline +
+  grade expectations; summary 3–5 sentences passing the numeric guard;
+  Tier-1-by-rule/Tier-2-by-object ordering with rule metadata; MD section
+  order; CSV column set + logical row count). Example generated summary
+  (traced, guard-passed): "This readiness assessment analyzed 13 objects and
+  identified 9 machine-verified Tier-1 findings…". API smoke via E2E fixture
+  Bearer token against :3100: executive_summary + snapshot served, run
+  history 10 entries (t1=9 t2=9 ret=2), MD sections ascending, CSV header
+  unchanged. Note: e2e fixture password was reset back to its canonical value
+  (a prior change-password E2E had rotated it).
+
 - 2026-07-19 ~18:45 — **UI: custom Select dropdown** (user-reported: native
   `<select>` popup overlapped the trigger with system-blue highlight). New
   `components/ui/Select.tsx` (panel opens below the trigger, full trigger

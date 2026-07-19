@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
-  const next = req.nextUrl.searchParams.get("next") ?? "/overview";
+  const next = req.nextUrl.searchParams.get("next") ?? "/workspaces";
   // Only ever forward within the app.
-  const target = next.startsWith("/") ? next : "/overview";
+  const target = next.startsWith("/") ? next : "/workspaces";
 
   if (code) {
     const supabase = await createSupabaseServerClient();

@@ -4,10 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard,
   MessageSquare,
-  Boxes,
-  FileText,
   FolderGit2,
   Settings,
   type LucideIcon,
@@ -22,10 +19,7 @@ const settingsItem: NavItem = { key: "settings", label: "Settings", path: "/sett
 // Map the string names in lib/navigation.ts to real lucide icons.
 // Add an icon here whenever you add one to the nav list.
 const iconMap: Record<string, LucideIcon> = {
-  LayoutDashboard,
   MessageSquare,
-  Boxes,
-  FileText,
   FolderGit2,
   Settings,
 };
@@ -54,7 +48,11 @@ export default function Sidebar() {
 
   const renderItem = (item: NavItem) => {
     const Icon = iconMap[item.icon];
-    const isActive = pathname === item.path || pathname?.startsWith(item.path + "/");
+    const isActive =
+      pathname === item.path ||
+      pathname?.startsWith(item.path + "/") ||
+      // an open workspace (/w/<name>/…) belongs to the Workspaces surface
+      (item.key === "workspaces" && pathname?.startsWith("/w/"));
     const isHovered = hoveredItem === item.key;
 
     return (
@@ -110,7 +108,7 @@ export default function Sidebar() {
       style={{ backgroundColor: "#171412", width: 56 }}
       className="fixed top-0 left-0 h-screen flex flex-col z-40"
     >
-      {/* Company avatar — first letter of the company, links to Overview */}
+      {/* Company avatar — first letter of the company, links to Workspaces */}
       <div
         className="relative flex items-center justify-center"
         style={{ paddingTop: 12, paddingBottom: 16 }}
@@ -118,7 +116,7 @@ export default function Sidebar() {
         onMouseLeave={handleMouseLeave}
       >
         <Link
-          href="/overview"
+          href="/workspaces"
           aria-label={avatarLabel}
           className="rounded-full flex items-center justify-center"
           style={{ width: 32, height: 32, backgroundColor: "#F04E0D" }}

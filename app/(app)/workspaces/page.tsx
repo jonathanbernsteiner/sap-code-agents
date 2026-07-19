@@ -56,8 +56,8 @@ export default function WorkspacesPage() {
   };
 
   const open = (name: string) => {
-    setSelected(name);
-    router.push("/overview");
+    setSelected(name); // keeps chat + top-bar search scoped to the same workspace
+    router.push(`/w/${encodeURIComponent(name)}/overview`);
   };
 
   return (

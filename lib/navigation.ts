@@ -9,10 +9,9 @@ export interface NavItem {
 }
 
 export const navItems: NavItem[] = [
-  { key: "overview", label: "Overview", path: "/overview", icon: "LayoutDashboard" },
+  // Overview/Objects/Report live as tabs inside a workspace (/w/[id]/…);
+  // the global sidebar only carries the cross-workspace surfaces.
   { key: "workspaces", label: "Workspaces", path: "/workspaces", icon: "FolderGit2" },
   { key: "chat", label: "Chat", path: "/chat", icon: "MessageSquare" },
-  { key: "objects", label: "Objects", path: "/objects", icon: "Boxes" },
-  { key: "report", label: "Migration Report", path: "/report", icon: "FileText" },
   // Settings is the pinned gear in the sidebar footer (see Sidebar.tsx).
 ];

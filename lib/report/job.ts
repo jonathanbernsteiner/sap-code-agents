@@ -17,6 +17,7 @@ import { sourceSegments, locateQuote } from "../parser/segments";
 import { RULES, runValidator, validateEvidence, type Rule } from "../validators";
 import { checkClaim } from "./claims";
 import { dedupeFindings, type DraftFinding } from "./dedupe";
+import { computeSnapshot, generateExecutiveSummary } from "./summary";
 import { evaluateSuppression, loadSuppressionRules } from "./suppress";
 
 const LLM_MODEL = "claude-sonnet-5";
@@ -330,7 +331,10 @@ export async function runReport(
     } else {
       await setStage({ analyze_total: objects.length, objects_done: objects.length });
     }
-    return await finishReport(ws.id, run, objects, deterministic, llmDrafts, llmScope, setStage);
+    return await finishReport(ws.id, run, objects, deterministic, llmDrafts, llmScope, setStage, {
+      skipLlm: opts.skipLlm,
+      log,
+    });
   } catch (e) {
     await setStage({
       stage: "failed",
@@ -348,7 +352,8 @@ async function finishReport(
   deterministic: DraftFinding[],
   llmDrafts: DraftFinding[],
   llmScope: number,
-  setStage: (fields: Record<string, unknown>) => Promise<unknown>
+  setStage: (fields: Record<string, unknown>) => Promise<unknown>,
+  finishOpts: { skipLlm?: boolean; log: (s: string) => void }
 ): Promise<RunReportResult> {
   const ws = { id: wsId };
   await setStage({ stage: "validating" });
@@ -399,7 +404,25 @@ async function finishReport(
       values
     );
   }
-  await query(`update report_runs set stage = 'done', finished_at = now() where id = $1`, [run.id]);
+  // Freeze the run: finished_at first (the object_risk_grades view grades
+  // from the latest *finished* run), then the SQL snapshot, then the
+  // executive summary whose prose is guarded against inventing numbers.
+  // Stage flips to 'done' only once snapshot + summary are stored.
+  await query(`update report_runs set finished_at = now() where id = $1`, [run.id]);
+  const snapshot = await computeSnapshot(ws.id, run.id);
+  const objectsAnalyzed = objects.length;
+  const executiveSummary = await generateExecutiveSummary({
+    wsId: ws.id,
+    runId: run.id,
+    snapshot,
+    objectsAnalyzed,
+    skipLlm: finishOpts.skipLlm,
+    log: finishOpts.log,
+  });
+  await query(
+    `update report_runs set stage = 'done', snapshot = $2, executive_summary = $3 where id = $1`,
+    [run.id, JSON.stringify(snapshot), executiveSummary]
+  );
 
   // --- spot-check: every displayed Tier-1 finding re-validates on its evidence ---
   const tier1 = merged.filter((d) => d.tier === 1 && !d.suppressed);

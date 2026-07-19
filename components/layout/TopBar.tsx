@@ -18,11 +18,18 @@ export default function TopBar() {
   const pathname = usePathname();
   const router = useRouter();
 
-  const pageTitle = pathname?.startsWith("/settings")
-    ? "Settings"
-    : navItems.find(
-        (n) => pathname === n.path || pathname?.startsWith(n.path + "/")
-      )?.label ?? PRODUCT_NAME;
+  // /w/<name>/… routes belong to a workspace — its name is the page title.
+  const routeWorkspace = pathname?.startsWith("/w/")
+    ? decodeURIComponent(pathname.split("/")[2] ?? "")
+    : null;
+
+  const pageTitle = routeWorkspace
+    ? routeWorkspace
+    : pathname?.startsWith("/settings")
+      ? "Settings"
+      : navItems.find(
+          (n) => pathname === n.path || pathname?.startsWith(n.path + "/")
+        )?.label ?? PRODUCT_NAME;
 
   // ---- search ----
   const [query, setQuery] = useState("");
@@ -60,7 +67,8 @@ export default function TopBar() {
       setHits([]);
       return;
     }
-    const workspace = localStorage.getItem("workspace");
+    // Scope to the open workspace route; otherwise the stored selection.
+    const workspace = routeWorkspace ?? localStorage.getItem("workspace");
     if (!workspace) return;
     const t = setTimeout(() => {
       fetch(`/api/objects?workspace=${encodeURIComponent(workspace)}&q=${encodeURIComponent(query.trim())}`)
@@ -72,12 +80,14 @@ export default function TopBar() {
         .catch(() => setHits([]));
     }, 150);
     return () => clearTimeout(t);
-  }, [query]);
+  }, [query, routeWorkspace]);
 
   const go = (name: string) => {
     setOpen(false);
     setQuery("");
-    router.push(`/objects?focus=${encodeURIComponent(name)}`);
+    const workspace = routeWorkspace ?? localStorage.getItem("workspace");
+    if (!workspace) return;
+    router.push(`/w/${encodeURIComponent(workspace)}/objects?focus=${encodeURIComponent(name)}`);
   };
 
   return (
