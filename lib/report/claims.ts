@@ -54,6 +54,24 @@ function claimedLengths(title: string): string[] {
  * also name the S/4HANA successor — e.g. "KONV replaced by PRCD_ELEMENTS" —
  * so requiring every identifier would reject valid findings.)
  */
+/**
+ * CO-08 — the tokens a Tier-2 finding actually demonstrates: identifiers and
+ * lengths claimed in the title that are present in the cited evidence. Used
+ * as the deterministic root-cause signature for merging findings that state
+ * the same underlying problem in different words (e.g. every variant of the
+ * hard-coded 18-char MATNR issue reduces to the token "18"). Returns null
+ * when nothing specific is demonstrated.
+ */
+export function supportedTokens(title: string, evidence: string | null): string[] | null {
+  if (!evidence) return null;
+  const haystack = evidence.toLowerCase();
+  const present = [
+    ...claimedIdentifiers(title).filter((t) => haystack.includes(t.toLowerCase())),
+    ...claimedLengths(title).filter((n) => new RegExp(`\\b${n}\\b`).test(evidence)),
+  ];
+  return present.length > 0 ? [...new Set(present)].sort() : null;
+}
+
 export function checkClaim(title: string, evidence: string | null): ClaimCheck {
   const identifiers = claimedIdentifiers(title);
   const lengths = claimedLengths(title);

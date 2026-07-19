@@ -74,13 +74,20 @@ function keyValueRows(doc: Doc, pairs: [string, string][]) {
 /** Evidence citation + monospace quote, indented; wraps and paginates. */
 function evidence(doc: Doc, f: ReportFindingRow) {
   if (!f.evidence) return;
-  const loc = `${f.evidence_file ?? "quote not located"}${f.evidence_line ? `:${f.evidence_line}` : ""}`;
-  ensureRoom(doc, 30);
-  doc.font("Courier").fontSize(7.5).fillColor(FAINT).text(loc, MARGIN + 14, doc.y, { width: pageWidth(doc) - 14 });
-  doc.moveDown(0.2);
-  doc.font("Courier").fontSize(7.5).fillColor(MUTED).text(f.evidence, MARGIN + 14, doc.y, { width: pageWidth(doc) - 14 });
-  doc.x = MARGIN;
-  doc.moveDown(0.6);
+  const one = (file: string | null, line: number | null, text: string) => {
+    const loc = `${file ?? "quote not located"}${line ? `:${line}` : ""}`;
+    ensureRoom(doc, 30);
+    doc.font("Courier").fontSize(7.5).fillColor(FAINT).text(loc, MARGIN + 14, doc.y, { width: pageWidth(doc) - 14 });
+    doc.moveDown(0.2);
+    doc.font("Courier").fontSize(7.5).fillColor(MUTED).text(text, MARGIN + 14, doc.y, { width: pageWidth(doc) - 14 });
+    doc.x = MARGIN;
+    doc.moveDown(0.6);
+  };
+  one(f.evidence_file, f.evidence_line, f.evidence);
+  // CO-08: merged root-cause findings list every citation
+  for (const e of f.extra_evidence ?? []) {
+    if (e.evidence) one(e.file, e.line, e.evidence);
+  }
 }
 
 function simpleTable(doc: Doc, headers: string[], widths: number[], rows: string[][]) {

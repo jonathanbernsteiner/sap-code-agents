@@ -45,8 +45,23 @@ const EXPECTED_TIER1 = [
 
 let result: RunReportResult;
 let data: ReportData;
+/** CO-08: the previous run's displayed Tier-2 set, captured before this run
+ *  replaces it — used to assert sticky finding identity. */
+let previousTier2: string[] | null = null;
+
+const tier2Key = (f: {
+  object_name: string;
+  title: string;
+  evidence_file: string | null;
+  evidence_line: number | null;
+}) => `${f.object_name} | ${f.title} | ${f.evidence_file}:${f.evidence_line}`;
 
 beforeAll(async () => {
+  const before = await getReportData(WORKSPACE, { includeSuppressed: true });
+  previousTier2 =
+    before && before.run
+      ? before.findings.filter((f) => f.tier === 2 && f.rule_id === null).map(tier2Key).sort()
+      : null;
   result = await runReport(WORKSPACE, { log: () => {} });
   const fetched = await getReportData(WORKSPACE, { includeSuppressed: true });
   if (!fetched) throw new Error(`workspace ${WORKSPACE} not found`);
@@ -84,6 +99,46 @@ describe("golden report — example-manufacturer", () => {
     expect(holdOut.length).toBeGreaterThan(0);
     expect(holdOut.every((f) => f.tier === 2 || f.tier === 3)).toBe(true);
     expect(holdOut.some((f) => f.tier === 2)).toBe(true);
+  });
+
+  // ---- CO-08: deterministic Tier 2 ----
+
+  it("merges the hold-out's MATNR variants into one finding with all citations", () => {
+    const holdOut = data.findings.filter((f) => f.object_name === HOLD_OUT && f.tier === 2);
+    expect(holdOut).toHaveLength(1);
+    expect((holdOut[0].extra_evidence ?? []).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("no two displayed Tier-2 findings on one object share a root cause", async () => {
+    const { supportedTokens } = await import("../lib/report/claims");
+    const byObject = new Map<string, { title: string; tokens: string[] }[]>();
+    for (const f of data.findings.filter((x) => x.tier === 2 && x.rule_id === null)) {
+      const tokens = supportedTokens(f.title, f.evidence) ?? [];
+      const list = byObject.get(f.object_name) ?? [];
+      list.push({ title: f.title, tokens });
+      byObject.set(f.object_name, list);
+    }
+    for (const [object, list] of byObject) {
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const shared = list[i].tokens.filter((t) => list[j].tokens.includes(t));
+          expect(shared, `${object}: "${list[i].title}" vs "${list[j].title}"`).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it("sticky Tier-2 identity: nothing from the previous run is lost or reworded", () => {
+    if (previousTier2 === null) return; // first run on a fresh database
+    const current = data.findings
+      .filter((f) => f.tier === 2 && f.rule_id === null)
+      .map(tier2Key)
+      .sort();
+    // previous set ⊆ current set: unchanged source never loses or rewords a
+    // finding; genuinely new causes may still be discovered and then persist
+    for (const key of previousTier2) {
+      expect(current, `lost or reworded: ${key}`).toContain(key);
+    }
   });
 
   it("displays zero suppressed findings", () => {

@@ -16,7 +16,7 @@ import { query } from "../db/client";
 import { sourceSegments, locateQuote } from "../parser/segments";
 import { RULES, runValidator, validateEvidence, type Rule } from "../validators";
 import { checkClaim } from "./claims";
-import { dedupeFindings, type DraftFinding } from "./dedupe";
+import { dedupeFindings, mergeRootCauses, type DraftFinding } from "./dedupe";
 import { computeSnapshot, generateExecutiveSummary } from "./summary";
 import { evaluateSuppression, loadSuppressionRules } from "./suppress";
 
@@ -125,6 +125,65 @@ async function deterministicPass(wsId: string, objects: DbObject[]): Promise<Dra
   return drafts;
 }
 
+/**
+ * CO-08 — sticky Tier-2 identity. Before a new run replaces the findings,
+ * the previous run's displayed Tier-2 LLM findings are re-verified against
+ * the CURRENT stored source (verbatim evidence must still locate) and carried
+ * into the new run with their exact wording. Merged findings are exploded
+ * back into one draft per citation so the dedupe/merge machinery rebuilds
+ * the group cleanly. On unchanged source the Tier-2 set therefore converges
+ * and is identical run over run; on changed source stale findings drop
+ * because their quotes no longer locate. Fabrication-safe: a carried finding
+ * is exactly as evidence-backed as a fresh one.
+ */
+async function loadCarriedTier2(wsId: string, objects: DbObject[]): Promise<DraftFinding[]> {
+  const rows = await query<{
+    object_id: string;
+    title: string;
+    detail: string;
+    evidence_file: string | null;
+    evidence_line: number | null;
+    evidence: string | null;
+    extra_evidence: { file: string | null; line: number | null; evidence: string | null }[] | null;
+  }>(
+    `select object_id, title, detail, evidence_file, evidence_line, evidence, extra_evidence
+     from findings
+     where workspace_id = $1 and tier = 2 and rule_id is null and not suppressed`,
+    [wsId]
+  );
+  const out: DraftFinding[] = [];
+  for (const r of rows) {
+    const obj = objects.find((o) => o.id === r.object_id);
+    if (!obj) continue;
+    // strip previous merge annotations so re-merging does not stack them
+    const baseDetail = r.detail
+      .replace(/\n\nSame root cause at \d+ further location[^]*$/, "")
+      .replace(/\n\nAlso reported for this line:[^]*$/, "");
+    const citations = [
+      { file: r.evidence_file, line: r.evidence_line, evidence: r.evidence },
+      ...(r.extra_evidence ?? []),
+    ];
+    for (const c of citations) {
+      if (!c.evidence || !c.file) continue;
+      const segment = sourceSegments(obj.source, obj.files).find((s) => s.file === c.file);
+      if (!segment || !segment.text.includes(c.evidence)) continue; // source changed → drop
+      out.push({
+        objectId: r.object_id,
+        ruleId: null,
+        tier: 2,
+        title: r.title,
+        detail: baseDetail,
+        file: c.file,
+        line: c.line,
+        evidence: c.evidence,
+        validator: null,
+        validatorPassed: null,
+      });
+    }
+  }
+  return out;
+}
+
 interface LlmFinding {
   title: string;
   description: string;
@@ -197,6 +256,9 @@ ${obj.source.slice(0, LLM_SOURCE_LIMIT)}
 \`\`\``;
       const started = Date.now();
       try {
+        // CO-08 note: this model rejects the `temperature` parameter, so
+        // run-over-run stability comes from the structural layer instead —
+        // root-cause merge + claim check produce a canonical finding set.
         const res = await client.messages.create({
           model: LLM_MODEL,
           max_tokens: 1200,
@@ -303,6 +365,11 @@ export async function runReport(
     const deterministic = await deterministicPass(ws.id, objects);
     log(`deterministic pass: ${deterministic.length} raw hits from ${RULES.length} rules`);
 
+    // CO-08: sticky Tier-2 identity — re-verified carry-over from the
+    // previous run, loaded before the findings table is replaced
+    const carried = await loadCarriedTier2(ws.id, objects);
+    if (carried.length > 0) log(`carry-over: ${carried.length} re-verified Tier-2 citations from the previous run`);
+
     let llmDrafts: DraftFinding[] = [];
     let llmScope = 0;
     if (!opts.skipLlm) {
@@ -331,7 +398,7 @@ export async function runReport(
     } else {
       await setStage({ analyze_total: objects.length, objects_done: objects.length });
     }
-    return await finishReport(ws.id, run, objects, deterministic, llmDrafts, llmScope, setStage, {
+    return await finishReport(ws.id, run, objects, deterministic, [...carried, ...llmDrafts], llmScope, setStage, {
       skipLlm: opts.skipLlm,
       log,
     });
@@ -358,10 +425,11 @@ async function finishReport(
   const ws = { id: wsId };
   await setStage({ stage: "validating" });
 
-  // --- systemic quality pipeline: A3 dedupe → A1 claim check → A2 suppression ---
-  const merged = dedupeFindings([...deterministic, ...llmDrafts]);
+  // --- systemic quality pipeline: A3 dedupe → A1 claim check → CO-08
+  //     root-cause merge → A2 suppression ---
+  const deduped = dedupeFindings([...deterministic, ...llmDrafts]);
 
-  for (const d of merged) {
+  for (const d of deduped) {
     if (d.tier !== 2) continue;
     const check = checkClaim(d.title, d.evidence);
     if (!check.supported) {
@@ -369,6 +437,8 @@ async function finishReport(
       d.detail = `Downgraded from Tier 2 by the claim-evidence check: claimed token(s) ${check.missing.join(", ")} do not appear in the cited evidence. ${d.detail}`;
     }
   }
+
+  const merged = mergeRootCauses(deduped);
 
   const suppressionRules = await loadSuppressionRules();
   for (const d of merged) {
@@ -387,19 +457,20 @@ async function finishReport(
     const values: unknown[] = [];
     const rowsSql = batch
       .map((d, j) => {
-        const b = j * 14;
+        const b = j * 15;
         values.push(
           ws.id, d.objectId, d.ruleId, d.tier, d.title, d.detail, d.file, d.line,
           d.evidence, d.validator, d.validatorPassed, d.suppressed ?? false,
-          d.suppressionReason ?? null, run.id
+          d.suppressionReason ?? null, run.id,
+          d.extraEvidence ? JSON.stringify(d.extraEvidence) : null
         );
-        return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9}, $${b + 10}, $${b + 11}, $${b + 12}, $${b + 13}, $${b + 14})`;
+        return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8}, $${b + 9}, $${b + 10}, $${b + 11}, $${b + 12}, $${b + 13}, $${b + 14}, $${b + 15})`;
       })
       .join(",");
     await query(
       `insert into findings (workspace_id, object_id, rule_id, tier, title, detail, evidence_file,
                              evidence_line, evidence, validator, validator_passed, suppressed,
-                             suppression_reason, run_id)
+                             suppression_reason, run_id, extra_evidence)
        values ${rowsSql}`,
       values
     );

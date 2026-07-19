@@ -14,8 +14,9 @@ async function main() {
     await query(
       `insert into incompatibility_rules
          (id, title, description, sap_note, simplification_item, source_url, detection, replacement,
-          tier1_eligible, source_status, verified_at, severity)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+          tier1_eligible, source_status, verified_at, severity,
+          source_excerpt, excerpt_source_url, remediation_effort, effort_rationale, verified_release)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        on conflict (id) do update set
          title = excluded.title,
          description = excluded.description,
@@ -27,7 +28,12 @@ async function main() {
          tier1_eligible = excluded.tier1_eligible,
          source_status = excluded.source_status,
          verified_at = excluded.verified_at,
-         severity = excluded.severity`,
+         severity = excluded.severity,
+         source_excerpt = excluded.source_excerpt,
+         excerpt_source_url = excluded.excerpt_source_url,
+         remediation_effort = excluded.remediation_effort,
+         effort_rationale = excluded.effort_rationale,
+         verified_release = excluded.verified_release`,
       [
         r.id,
         r.title,
@@ -46,6 +52,14 @@ async function main() {
         // grade reference data: 'high' = construct removed outright in
         // S/4HANA, 'medium' = replaced data model with compatibility views
         r.severity ?? "medium",
+        // CO-07 source layer: verbatim quote from the public source (curated,
+        // human-approved), deterministic effort band + rationale, and the
+        // S/4HANA release documentation set the rule was checked against
+        r.source_excerpt ?? null,
+        r.excerpt_source_url ?? null,
+        r.remediation_effort ?? null,
+        r.effort_rationale ?? null,
+        r.verified_release ?? null,
       ]
     );
   }

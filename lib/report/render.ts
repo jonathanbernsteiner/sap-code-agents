@@ -64,12 +64,20 @@ function groupBy<T>(rows: T[], key: (r: T) => string): Map<string, T[]> {
 
 function evidenceBlock(f: ReportFindingRow): string {
   if (!f.evidence) return "";
-  const loc = `${f.evidence_file ?? "quote not located"}${f.evidence_line ? `:${f.evidence_line}` : ""}`;
-  const quoted = f.evidence
-    .split("\n")
-    .map((l) => `> ${l}`)
-    .join("\n");
-  return `> \`${loc}\`\n>\n> \`\`\`abap\n${quoted}\n> \`\`\`\n\n`;
+  const one = (file: string | null, line: number | null, evidence: string) => {
+    const loc = `${file ?? "quote not located"}${line ? `:${line}` : ""}`;
+    const quoted = evidence
+      .split("\n")
+      .map((l) => `> ${l}`)
+      .join("\n");
+    return `> \`${loc}\`\n>\n> \`\`\`abap\n${quoted}\n> \`\`\`\n\n`;
+  };
+  let out = one(f.evidence_file, f.evidence_line, f.evidence);
+  // CO-08: merged root-cause findings list every citation
+  for (const e of f.extra_evidence ?? []) {
+    if (e.evidence) out += one(e.file, e.line, e.evidence);
+  }
+  return out;
 }
 
 function instanceLine(f: ReportFindingRow): string {

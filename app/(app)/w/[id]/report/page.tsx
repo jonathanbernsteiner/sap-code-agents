@@ -38,6 +38,7 @@ interface Finding {
   rule_title: string | null;
   rule_description: string | null;
   process_areas: string[] | null;
+  extra_evidence: { file: string | null; line: number | null; evidence: string | null }[] | null;
 }
 
 interface RunSnapshot {
@@ -597,16 +598,27 @@ function FileRef({ file, line, url }: { file: string | null; line: number | null
 
 function EvidenceSnippet({ f, fileUrl }: { f: Finding; fileUrl: FileUrlFn }) {
   if (!f.evidence) return null;
+  const citations: { file: string | null; line: number | null; evidence: string | null }[] = [
+    { file: f.evidence_file, line: f.evidence_line, evidence: f.evidence },
+    ...(f.extra_evidence ?? []),
+  ];
   return (
-    <div style={{ marginTop: 6 }}>
-      {f.evidence_file && (
-        <div style={{ marginBottom: 2 }}>
-          <FileRef file={f.evidence_file} line={f.evidence_line} url={fileUrl(f.evidence_file, f.evidence_line)} />
-        </div>
+    <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 6 }}>
+      {citations.map(
+        (c, i) =>
+          c.evidence && (
+            <div key={i}>
+              {c.file && (
+                <div style={{ marginBottom: 2 }}>
+                  <FileRef file={c.file} line={c.line} url={fileUrl(c.file, c.line)} />
+                </div>
+              )}
+              <pre style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: 8, margin: 0, whiteSpace: "pre-wrap" }}>
+                {c.evidence}
+              </pre>
+            </div>
+          )
       )}
-      <pre style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: 8, margin: 0, whiteSpace: "pre-wrap" }}>
-        {f.evidence}
-      </pre>
     </div>
   );
 }
@@ -751,7 +763,14 @@ function Tier2Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPat
                     header: "Location",
                     render: (f) =>
                       f.evidence_file ? (
-                        <FileRef file={f.evidence_file} line={f.evidence_line} url={fileUrl(f.evidence_file, f.evidence_line)} />
+                        <>
+                          <FileRef file={f.evidence_file} line={f.evidence_line} url={fileUrl(f.evidence_file, f.evidence_line)} />
+                          {(f.extra_evidence?.length ?? 0) > 0 && (
+                            <span style={{ fontSize: 11, color: "#A49C95", marginLeft: 6 }}>
+                              +{f.extra_evidence!.length} more
+                            </span>
+                          )}
+                        </>
                       ) : (
                         "—"
                       ),

@@ -48,6 +48,8 @@ export interface ReportFindingRow {
   rule_description: string | null;
   /** CO-05: the finding's object's process areas (derived, may be empty) */
   process_areas: string[] | null;
+  /** CO-08: further citations of the same root cause (merged findings) */
+  extra_evidence: { file: string | null; line: number | null; evidence: string | null }[] | null;
 }
 
 export interface RetirementRow {
@@ -136,7 +138,7 @@ export async function getReportData(
   const findingColumns = `
      select o.name as object_name, o.object_type, o.category, f.rule_id, f.tier, f.title, f.detail,
             f.evidence_file, f.evidence_line, f.evidence, f.validator, f.validator_passed,
-            f.suppression_reason,
+            f.suppression_reason, f.extra_evidence,
             case when r.source_status = 'verified' then r.sap_note else null end as sap_note,
             case when r.source_status = 'verified' then r.simplification_item else null end as simplification_item,
             case when r.source_status = 'verified' then r.source_url else null end as source_url,

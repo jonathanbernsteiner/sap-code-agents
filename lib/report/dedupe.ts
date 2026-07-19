@@ -3,7 +3,23 @@
  * same rule family are merged into one finding listing all affected
  * tables/tokens (one JOIN line touching MKPF and MSEG → one finding, two
  * tables). LLM findings (no rule) form their own family per line.
+ *
+ * CO-08 — root-cause merge (mergeRootCauses). Tier-2 LLM findings on the
+ * same object whose demonstrated claim tokens overlap are one underlying
+ * cause stated in different words (the classic case: four separate findings
+ * all citing the hard-coded 18-char MATNR length). They merge into a single
+ * finding whose primary citation is the earliest location; the remaining
+ * citations move to extraEvidence. Deterministic: tokens come from
+ * claims.supportedTokens, grouping is transitive (union-find), ordering is
+ * by file/line.
  */
+import { supportedTokens } from "./claims";
+
+export interface ExtraEvidence {
+  file: string | null;
+  line: number | null;
+  evidence: string | null;
+}
 
 export interface DraftFinding {
   objectId: string;
@@ -16,6 +32,8 @@ export interface DraftFinding {
   evidence: string | null;
   validator: string | null;
   validatorPassed: boolean | null;
+  /** CO-08 root-cause merge: further citations of the same underlying cause */
+  extraEvidence?: ExtraEvidence[];
   /** deterministic table_access drafts: what this hit is about, for merging */
   op?: string;
   token?: string;
@@ -67,6 +85,59 @@ export function dedupeFindings(drafts: DraftFinding[]): DraftFinding[] {
         }
       }
       out.push(merged);
+    }
+  }
+  return out;
+}
+
+/**
+ * CO-08 — merge Tier-2 LLM findings that state the same root cause.
+ * Runs after the claim-evidence check (so every member's claim is already
+ * supported by its own citation) and before suppression.
+ */
+export function mergeRootCauses(findings: DraftFinding[]): DraftFinding[] {
+  const out: DraftFinding[] = [];
+  const perObject = new Map<string, { f: DraftFinding; tokens: string[] }[]>();
+  for (const f of findings) {
+    const tokens = f.tier === 2 && f.ruleId === null ? supportedTokens(f.title, f.evidence) : null;
+    if (!tokens) {
+      out.push(f);
+      continue;
+    }
+    const list = perObject.get(f.objectId) ?? [];
+    list.push({ f, tokens });
+    perObject.set(f.objectId, list);
+  }
+
+  for (const members of perObject.values()) {
+    // transitive grouping: findings sharing any demonstrated token are one cause
+    const parent = members.map((_, i) => i);
+    const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+    for (let i = 0; i < members.length; i++) {
+      for (let j = i + 1; j < members.length; j++) {
+        if (members[i].tokens.some((t) => members[j].tokens.includes(t))) {
+          parent[find(i)] = find(j);
+        }
+      }
+    }
+    const groups = new Map<number, DraftFinding[]>();
+    for (let i = 0; i < members.length; i++) {
+      const root = find(i);
+      groups.set(root, [...(groups.get(root) ?? []), members[i].f]);
+    }
+    for (const group of groups.values()) {
+      const sorted = [...group].sort(
+        (a, b) => (a.file ?? "").localeCompare(b.file ?? "") || (a.line ?? 0) - (b.line ?? 0)
+      );
+      const primary = { ...sorted[0] };
+      if (sorted.length > 1) {
+        primary.extraEvidence = sorted
+          .slice(1)
+          .map((g) => ({ file: g.file, line: g.line, evidence: g.evidence }));
+        const n = sorted.length - 1;
+        primary.detail += `\n\nSame root cause at ${n} further location${n === 1 ? "" : "s"} in this object — merged into one finding; every citation is listed.`;
+      }
+      out.push(primary);
     }
   }
   return out;
