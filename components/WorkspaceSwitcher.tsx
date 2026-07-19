@@ -39,21 +39,21 @@ export default function WorkspaceSwitcher({
   }, []);
 
   return (
-    <div ref={boxRef} style={{ position: "relative", display: "inline-block" }}>
+    <div ref={boxRef} style={{ position: "relative", display: "inline-block", maxWidth: "100%" }}>
       <button
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
         style={{
-          display: "inline-flex", alignItems: "center", gap: 6,
+          display: "inline-flex", alignItems: "center", gap: 6, maxWidth: "100%",
           fontSize: 17, fontWeight: 600, color: "#1B1817",
           fontFamily: "JetBrains Mono, monospace",
           background: "none", border: "none", padding: "2px 4px", margin: "-2px -4px",
           borderRadius: 8, cursor: "pointer",
         }}
       >
-        {current}
-        <ChevronDown size={16} style={{ color: "#A49C95", transform: open ? "rotate(180deg)" : "none", transition: "transform 120ms ease" }} />
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{current}</span>
+        <ChevronDown size={16} style={{ color: "#A49C95", flexShrink: 0, transform: open ? "rotate(180deg)" : "none", transition: "transform 120ms ease" }} />
       </button>
 
       {open && (

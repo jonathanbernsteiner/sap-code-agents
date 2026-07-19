@@ -123,7 +123,7 @@ export default function ConnectionsPage() {
   };
 
   return (
-    <div style={{ padding: 24, maxWidth: 1120, margin: "0 auto", width: "100%", display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
       <ConnectCard onIngest={startIngest} />
 
       {error && (

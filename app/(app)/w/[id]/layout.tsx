@@ -2,21 +2,24 @@
 
 /**
  * Workspace area (/w/[id]/…) — [id] is the workspace name (globally unique,
- * URL-safe slug). One shared header with the workspace identity + badges and
- * the Overview | Objects | Report tab row; each tab is its own route, so
- * every tab is deep-linkable.
+ * URL-safe slug). Second-level rail on the left (same pattern as Settings):
+ * system switcher + provenance on top, then the Overview | Objects | Report
+ * sections; each section is its own route, so every one is deep-linkable.
+ * The content pane owns the full remaining width.
  */
 import { useEffect } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
+import { Boxes, FileText, LayoutDashboard } from "lucide-react";
 import WorkspaceSwitcher from "../../../../components/WorkspaceSwitcher";
+import { SidebarItem } from "../../../../components/layout/SectionSidebar";
 import { useWorkspace } from "../../../../components/useWorkspace";
 import { isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../lib/source-links";
 
 const TABS = [
-  { key: "overview", label: "Overview" },
-  { key: "objects", label: "Objects" },
-  { key: "report", label: "Report" },
+  { key: "overview", label: "Overview", icon: <LayoutDashboard size={16} /> },
+  { key: "objects", label: "Objects", icon: <Boxes size={16} /> },
+  { key: "report", label: "Report", icon: <FileText size={16} /> },
 ] as const;
 
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
@@ -56,15 +59,22 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
   const notFound = loaded && !info;
 
   return (
-    // Fixed header + tab row; the content area below scrolls on its own so
-    // the tabs stay visible (the Objects tab relies on the bounded height).
-    <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 56px)", overflow: "hidden" }}>
-      {/* Workspace header + tab row — inner content shares the centered
-          content column with the Overview/Report pages below */}
-      <div style={{ backgroundColor: "#FFFFFF", borderBottom: "1px solid #E8E2DB", padding: "16px 0 0" }}>
-        <div style={{ maxWidth: 1120, margin: "0 auto", padding: "0 24px", width: "100%" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          {/* Workspace name doubles as the switcher (keeps the current tab) */}
+    // Rail + content pane; the pane scrolls on its own so the rail stays
+    // fixed (the Objects section relies on the bounded height).
+    <div style={{ display: "flex", height: "calc(100vh - 56px)", overflow: "hidden", backgroundColor: "#F6F4F1" }}>
+      {/* Second-level rail — Settings' SectionSidebar pattern with the
+          system identity block on top. No overflow clipping: the switcher
+          dropdown (280px) extends past the 240px rail. */}
+      <nav
+        className="shrink-0"
+        style={{ width: 240, borderRight: "1px solid #E8E2DB", backgroundColor: "#F6F4F1" }}
+        aria-label="System sections"
+      >
+        <div style={{ padding: "20px 16px 8px 16px", fontSize: 12, fontWeight: 600, color: "#A49C95", letterSpacing: 1, textTransform: "uppercase" }}>
+          System
+        </div>
+        <div style={{ padding: "0 16px 14px" }}>
+          {/* Workspace name doubles as the switcher (keeps the current section) */}
           <WorkspaceSwitcher
             current={name}
             workspaces={workspaces}
@@ -73,55 +83,37 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
               router.push(`/w/${encodeURIComponent(target)}/${tab}`);
             }}
           />
-          {info?.kind === "example" && <HeaderBadge tone="accent">EXAMPLE</HeaderBadge>}
-          {info?.simulated_usage && <HeaderBadge tone="accent">SIMULATED USAGE DATA</HeaderBadge>}
-          {/* Source provenance — quiet secondary: repo-ingested systems link
-              to the repo (new tab), fixture systems state it as plain text */}
-          {info &&
-            (info.kind === "ingested" && isRepoUrl(info.source) ? (
-              <a
-                href={repoBaseUrl(info.source)}
-                target="_blank"
-                rel="noreferrer"
-                style={{ fontSize: 12, color: "#6E6660", textDecoration: "none", borderBottom: "1px dotted #A49C95", whiteSpace: "nowrap" }}
-              >
-                {repoDisplayName(info.source)} ↗
-              </a>
-            ) : (
-              <span style={{ fontSize: 12, color: "#A49C95", whiteSpace: "nowrap" }}>Source: fixtures</span>
-            ))}
+          {/* badges + source provenance, stacked under the switcher */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, marginTop: 8 }}>
+            {info?.kind === "example" && <HeaderBadge tone="accent">EXAMPLE</HeaderBadge>}
+            {info?.simulated_usage && <HeaderBadge tone="accent">SIMULATED USAGE DATA</HeaderBadge>}
+            {info &&
+              (info.kind === "ingested" && isRepoUrl(info.source) ? (
+                <a
+                  href={repoBaseUrl(info.source)}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ fontSize: 12, color: "#6E6660", textDecoration: "none", borderBottom: "1px dotted #A49C95", whiteSpace: "nowrap" }}
+                >
+                  {repoDisplayName(info.source)} ↗
+                </a>
+              ) : (
+                <span style={{ fontSize: 12, color: "#A49C95", whiteSpace: "nowrap" }}>Source: fixtures</span>
+              ))}
+          </div>
         </div>
-
-        <nav style={{ display: "flex", gap: 24, marginTop: 12 }} aria-label="System sections">
+        <div className="flex flex-col gap-0.5 px-2 pt-1" style={{ borderTop: "1px solid #E8E2DB", paddingTop: 10 }}>
           {TABS.map((t) => {
             const href = `/w/${encodeURIComponent(name)}/${t.key}`;
-            const active = pathname === href || pathname?.startsWith(href + "/");
-            return (
-              <Link
-                key={t.key}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                style={{
-                  fontSize: 13,
-                  fontWeight: 600,
-                  color: active ? "#1B1817" : "#6E6660",
-                  textDecoration: "none",
-                  padding: "6px 2px 10px",
-                  borderBottom: active ? "2px solid #F04E0D" : "2px solid transparent",
-                  marginBottom: -1,
-                }}
-              >
-                {t.label}
-              </Link>
-            );
+            const active = pathname === href || !!pathname?.startsWith(href + "/");
+            return <SidebarItem key={t.key} item={{ key: t.key, label: t.label, path: href, icon: t.icon }} active={active} />;
           })}
-        </nav>
         </div>
-      </div>
+      </nav>
 
-      <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+      <div style={{ flex: 1, minWidth: 0, overflowY: "auto" }}>
         {notFound ? (
-          <div style={{ padding: 24, maxWidth: 1120, margin: "0 auto", width: "100%" }}>
+          <div style={{ padding: 24 }}>
             <p style={{ fontSize: 14, color: "#6E6660" }}>
               System <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{name}</span> was not found
               (or is not visible to your company).{" "}

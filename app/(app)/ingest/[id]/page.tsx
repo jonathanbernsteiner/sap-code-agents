@@ -139,7 +139,7 @@ export default function IngestProgressPage() {
   };
 
   return (
-    <div style={{ padding: 24, maxWidth: 1120, margin: "0 auto", width: "100%" }}>
+    <div style={{ padding: 24 }}>
       <Card>
         {notFound && <p style={{ fontSize: 13, color: "#CC420B" }}>Ingestion job not found.</p>}
         {!job && !notFound && <p style={{ fontSize: 13, color: "#A49C95" }}>Loading…</p>}
