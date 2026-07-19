@@ -660,6 +660,10 @@ function Tier1Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPat
                   )}
                 </>
               )}
+              {" · "}
+              <Link href={`/rules#${encodeURIComponent(ruleId)}`} style={{ fontSize: 12, fontWeight: 400, color: "#6E6660", textDecoration: "none", borderBottom: "1px dotted #A49C95" }}>
+                view rule
+              </Link>
             </div>
             {first.rule_description && (
               <p style={{ fontSize: 12.5, color: "#6E6660", marginTop: 4, marginBottom: 0 }}>{first.rule_description}</p>

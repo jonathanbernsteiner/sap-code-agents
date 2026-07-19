@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BookOpen,
   Link2,
   MessageSquare,
   Server,
@@ -20,6 +21,7 @@ const settingsItem: NavItem = { key: "settings", label: "Settings", path: "/sett
 // Map the string names in lib/navigation.ts to real lucide icons.
 // Add an icon here whenever you add one to the nav list.
 const iconMap: Record<string, LucideIcon> = {
+  BookOpen,
   Link2,
   MessageSquare,
   Server,
