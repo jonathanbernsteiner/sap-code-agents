@@ -51,7 +51,9 @@ export default function SectionSidebar({ heading, items, activeKey }: SectionSid
   );
 }
 
-function SidebarItem({ item, active }: { item: SectionSidebarItem; active: boolean }) {
+/** Single rail item — exported so other second-level rails (e.g. the system
+ *  area's Overview/Objects/Report nav) share the exact Settings item style. */
+export function SidebarItem({ item, active }: { item: SectionSidebarItem; active: boolean }) {
   const [hovered, setHovered] = useState(false);
   const showWhiteBg = active || hovered;
   return (
