@@ -1,7 +1,5 @@
-import { PRODUCT_NAME } from "../../lib/config";
-
-// Public auth pages: product wordmark (text only — no session, so no company
-// avatar) above one clean centered card. No app chrome.
+// Public auth pages: one clean centered card, no product name or logo
+// (user decision), no app chrome.
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
@@ -14,16 +12,6 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         padding: 24,
       }}
     >
-      <div
-        style={{
-          fontSize: 16,
-          fontWeight: 600,
-          color: "#1B1817",
-          marginBottom: 20,
-        }}
-      >
-        {PRODUCT_NAME}
-      </div>
       <div
         style={{
           width: "100%",
