@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Plus, Trash2, X } from "lucide-react";
+import { useState } from "react";
+import { Check, MessagesSquare, Plus, Trash2, User, X } from "lucide-react";
+import WorkspaceSwitcher from "../WorkspaceSwitcher";
 import type { WorkspaceInfo } from "../useWorkspace";
 
 export interface SessionInfo {
@@ -26,17 +27,58 @@ export function relativeTime(iso: string): string {
   return new Date(iso).toLocaleDateString();
 }
 
-/** Short badge for a workspace: category for examples, source for ingested. */
-function workspaceBadge(w: WorkspaceInfo): string {
-  if (w.kind !== "ingested") return "example";
-  const src = w.source.replace(/\.git$/, "");
-  return src.split("/").filter(Boolean).pop() ?? "ingested";
+/** Button twin of SectionSidebar's SidebarItem — identical look, but an
+ *  action/selection instead of a route link. */
+function RailButton({
+  icon,
+  label,
+  active,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const showWhiteBg = active || hovered;
+  return (
+    <button
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        padding: "10px 16px",
+        fontSize: 14,
+        fontWeight: active ? 600 : 400,
+        color: active ? "#1B1817" : "#6E6660",
+        background: showWhiteBg ? "#FFFFFF" : "transparent",
+        border: "none",
+        borderLeft: active ? "2px solid #F04E0D" : "2px solid transparent",
+        borderRadius: "0 6px 6px 0",
+        cursor: "pointer",
+        textAlign: "left",
+        width: "100%",
+        boxShadow: active ? "0 1px 2px rgba(0,0,0,0.04)" : "none",
+        transition: "background 0.15s, color 0.15s",
+        fontFamily: "inherit",
+      }}
+    >
+      {icon}
+      {label}
+    </button>
+  );
 }
 
+// The chat rail mirrors the workspace area's second-level rail exactly
+// (SectionSidebar pattern): SYSTEM heading + shared WorkspaceSwitcher on
+// top, then New chat / scope selection as rail items, then the history.
 export default function ChatSidebar({
   workspaces,
   selected,
-  current,
   onSelectWorkspace,
   sessions,
   activeSessionId,
@@ -58,229 +100,49 @@ export default function ChatSidebar({
   onOpenSession: (id: string) => void;
   onDeleteSession: (id: string) => void;
 }) {
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const pickerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const onClick = (e: MouseEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) setPickerOpen(false);
-    };
-    window.addEventListener("mousedown", onClick);
-    return () => window.removeEventListener("mousedown", onClick);
-  }, []);
 
   return (
-    <aside
+    <nav
+      className="shrink-0"
       style={{
-        width: 264,
-        flexShrink: 0,
+        width: 240,
         display: "flex",
         flexDirection: "column",
-        backgroundColor: "#FAF8F5",
         borderRight: "1px solid #E8E2DB",
+        backgroundColor: "#F6F4F1",
       }}
+      aria-label="Chat sections"
     >
-      {/* Workspace switcher — context for everything below it */}
-      <div ref={pickerRef} style={{ position: "relative", padding: 12, borderBottom: "1px solid #E8E2DB" }}>
-        <button
-          onClick={() => setPickerOpen((o) => !o)}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            width: "100%",
-            padding: "8px 10px",
-            borderRadius: 8,
-            border: "1px solid #E8E2DB",
-            backgroundColor: "#FFFFFF",
-            cursor: "pointer",
-            fontFamily: "inherit",
-            textAlign: "left",
-          }}
-        >
-          <span
-            style={{
-              flex: 1,
-              fontSize: 13,
-              fontWeight: 600,
-              color: "#1B1817",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {selected || "…"}
-          </span>
-          {current && (
-            <span
-              style={{
-                fontSize: 10,
-                fontWeight: 600,
-                color: "#6E6660",
-                backgroundColor: "#F3EFEA",
-                border: "1px solid #E8E2DB",
-                borderRadius: 5,
-                padding: "1px 6px",
-                maxWidth: 90,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {workspaceBadge(current)}
-            </span>
-          )}
-          <ChevronDown size={14} style={{ color: "#A49C95", flexShrink: 0 }} />
-        </button>
-
-        {pickerOpen && (
-          <div
-            style={{
-              position: "absolute",
-              top: "calc(100% - 4px)",
-              left: 12,
-              right: 12,
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E8E2DB",
-              borderRadius: 10,
-              boxShadow: "0 8px 24px rgba(23,20,18,0.12)",
-              overflow: "hidden",
-              zIndex: 30,
-            }}
-          >
-            {workspaces.map((w) => (
-              <button
-                key={w.name}
-                onClick={() => {
-                  setPickerOpen(false);
-                  if (w.name !== selected) onSelectWorkspace(w.name);
-                }}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  width: "100%",
-                  padding: "8px 12px",
-                  border: "none",
-                  cursor: "pointer",
-                  backgroundColor: w.name === selected ? "#FCEDE4" : "#FFFFFF",
-                  fontFamily: "inherit",
-                  textAlign: "left",
-                }}
-              >
-                <span
-                  style={{
-                    flex: 1,
-                    fontSize: 13,
-                    fontWeight: w.name === selected ? 600 : 400,
-                    color: "#1B1817",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {w.name}
-                </span>
-                <span
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 600,
-                    color: "#6E6660",
-                    backgroundColor: "#F3EFEA",
-                    border: "1px solid #E8E2DB",
-                    borderRadius: 5,
-                    padding: "1px 6px",
-                    maxWidth: 90,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {workspaceBadge(w)}
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {current?.simulated_usage && (
-          <div
-            style={{
-              marginTop: 8,
-              fontSize: 10,
-              fontWeight: 600,
-              color: "#CC420B",
-              backgroundColor: "#FCEDE4",
-              borderRadius: 6,
-              padding: "3px 8px",
-              textAlign: "center",
-            }}
-          >
-            SIMULATED USAGE DATA
-          </div>
-        )}
+      <div style={{ padding: "20px 16px 8px 16px", fontSize: 12, fontWeight: 600, color: "#A49C95", letterSpacing: 1, textTransform: "uppercase" }}>
+        System
+      </div>
+      <div style={{ padding: "0 16px 14px" }}>
+        <WorkspaceSwitcher current={selected || "…"} workspaces={workspaces} onSelect={onSelectWorkspace} />
       </div>
 
-      {/* New chat */}
-      <div style={{ padding: 12, paddingBottom: 6 }}>
-        <button
-          onClick={onNewChat}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6,
-            width: "100%",
-            padding: "8px 12px",
-            borderRadius: 8,
-            border: "none",
-            backgroundColor: "#F04E0D",
-            color: "#FFFFFF",
-            fontSize: 13,
-            fontWeight: 600,
-            cursor: "pointer",
-            fontFamily: "inherit",
-          }}
-        >
-          <Plus size={15} />
-          New chat
-        </button>
+      <div className="flex flex-col gap-0.5 px-2 pt-1" style={{ borderTop: "1px solid #E8E2DB", paddingTop: 10 }}>
+        <RailButton icon={<Plus size={16} />} label="New chat" active={false} onClick={onNewChat} />
+        <RailButton
+          icon={<User size={16} />}
+          label="My chats"
+          active={scope === "mine"}
+          onClick={() => onScopeChange("mine")}
+        />
+        <RailButton
+          icon={<MessagesSquare size={16} />}
+          label="All company chats"
+          active={scope === "company"}
+          onClick={() => onScopeChange("company")}
+        />
       </div>
 
-      {/* Own history by default; toggle for the whole company's (read-only) */}
-      <div style={{ display: "flex", gap: 4, padding: "0 12px 6px" }}>
-        {(
-          [
-            ["mine", "My chats"],
-            ["company", "All company chats"],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            onClick={() => onScopeChange(value)}
-            style={{
-              flex: 1,
-              fontSize: 11,
-              fontWeight: 600,
-              padding: "5px 6px",
-              borderRadius: 6,
-              border: "1px solid #E8E2DB",
-              cursor: "pointer",
-              fontFamily: "inherit",
-              backgroundColor: scope === value ? "#FCEDE4" : "#FFFFFF",
-              color: scope === value ? "#CC420B" : "#6E6660",
-            }}
-          >
-            {label}
-          </button>
-        ))}
+      <div style={{ padding: "16px 16px 6px", fontSize: 12, fontWeight: 600, color: "#A49C95", letterSpacing: 1, textTransform: "uppercase" }}>
+        History
       </div>
-
-      {/* History — sessions of the active workspace only, newest first */}
-      <div style={{ flex: 1, overflowY: "auto", padding: "6px 12px 12px" }}>
+      <div style={{ flex: 1, overflowY: "auto", padding: "0 8px 12px" }}>
         {sessions.length === 0 && (
-          <div style={{ fontSize: 12, color: "#A49C95", padding: "8px 2px" }}>
+          <div style={{ fontSize: 12, color: "#A49C95", padding: "4px 8px" }}>
             {scope === "mine"
               ? "No conversations of yours yet in this system."
               : "No company conversations yet in this system."}
@@ -297,8 +159,10 @@ export default function ChatSidebar({
                 display: "flex",
                 alignItems: "center",
                 gap: 4,
-                borderRadius: 8,
-                backgroundColor: active ? "#FCEDE4" : "transparent",
+                background: active ? "#FFFFFF" : "transparent",
+                borderLeft: active ? "2px solid #F04E0D" : "2px solid transparent",
+                borderRadius: "0 6px 6px 0",
+                boxShadow: active ? "0 1px 2px rgba(0,0,0,0.04)" : "none",
                 marginBottom: 2,
               }}
             >
@@ -307,7 +171,7 @@ export default function ChatSidebar({
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  padding: "7px 8px",
+                  padding: "7px 8px 7px 14px",
                   border: "none",
                   backgroundColor: "transparent",
                   cursor: "pointer",
@@ -319,7 +183,7 @@ export default function ChatSidebar({
                   style={{
                     fontSize: 13,
                     fontWeight: active ? 600 : 400,
-                    color: "#1B1817",
+                    color: active ? "#1B1817" : "#6E6660",
                     overflow: "hidden",
                     textOverflow: "ellipsis",
                     whiteSpace: "nowrap",
@@ -378,6 +242,6 @@ export default function ChatSidebar({
           );
         })}
       </div>
-    </aside>
+    </nav>
   );
 }
