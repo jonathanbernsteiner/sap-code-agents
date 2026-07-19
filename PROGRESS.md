@@ -47,6 +47,23 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~17:10 — **Change Order 01 Goal B E2E complete; all change
+  orders (01/02/03) closed.** Picked up after the CO-03 session ended: the
+  in-flight abap2xlsx re-ingestion job (1f471b72, started ~16:57 after the
+  workspace was deleted and re-connected) finished unattended via its
+  after()-requeue chain — status `ready`, 162 files → 142 objects, 142/142
+  summaries, 640 edges (SQL-verified; matches the first run 3e355c9d).
+  Negative gates both persisted the right failure and no workspace: cap repo
+  codeatlas-cap-test → "Repository exceeds the ingestion cap: 3,001 ABAP
+  files found, maximum is 3,000."; non-ABAP repo is-plain-obj → "No ABAP
+  sources found: … 0 .abap file(s); at least 5 parseable ABAP files are
+  required." Admin workspace-delete exercised on the ingested ajson workspace
+  (removed cleanly, 13/13 job untouched in history). Production redeployed
+  with CO-03 auth and smoke-tested unauthenticated: `/` → 307 `/login`,
+  `/login` 200, `/api/workspaces` 401 {"error":"not authenticated"}.
+  Deeper prod verification needs a real login — invitation for the operator
+  account was sent (see CO-03 entry); sign-in is a user action.
+
 - 2026-07-19 ~16:45 — **Change Order 03 done locally** (auth + company-level
   multi-tenancy; production deploy follows in the same session). Migration
   `004_change_order_03.sql`: `companies`/`profiles`/`invitations`, direct
