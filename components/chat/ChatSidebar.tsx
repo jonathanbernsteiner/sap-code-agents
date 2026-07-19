@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, MessagesSquare, Plus, Trash2, User, X } from "lucide-react";
+import { Check, Plus, Trash2, X } from "lucide-react";
 import WorkspaceSwitcher from "../WorkspaceSwitcher";
 import type { WorkspaceInfo } from "../useWorkspace";
 
@@ -123,22 +123,58 @@ export default function ChatSidebar({
 
       <div className="flex flex-col gap-0.5 px-2 pt-1" style={{ borderTop: "1px solid #E8E2DB", paddingTop: 10 }}>
         <RailButton icon={<Plus size={16} />} label="New chat" active={false} onClick={onNewChat} />
-        <RailButton
-          icon={<User size={16} />}
-          label="My chats"
-          active={scope === "mine"}
-          onClick={() => onScopeChange("mine")}
-        />
-        <RailButton
-          icon={<MessagesSquare size={16} />}
-          label="All company chats"
-          active={scope === "company"}
-          onClick={() => onScopeChange("company")}
-        />
       </div>
 
       <div style={{ padding: "16px 16px 6px", fontSize: 12, fontWeight: 600, color: "#A49C95", letterSpacing: 1, textTransform: "uppercase" }}>
         History
+      </div>
+      {/* Scope is a filter on the history list, not navigation — a quiet
+          segmented toggle, so the rail's active card keeps meaning "you are
+          here". */}
+      <div
+        role="tablist"
+        aria-label="Chat history scope"
+        style={{
+          display: "flex",
+          gap: 2,
+          margin: "0 16px 8px",
+          padding: 2,
+          borderRadius: 8,
+          backgroundColor: "#ECE7E1",
+        }}
+      >
+        {(
+          [
+            ["mine", "My chats"],
+            ["company", "Company chats"],
+          ] as const
+        ).map(([value, label]) => {
+          const active = scope === value;
+          return (
+            <button
+              key={value}
+              role="tab"
+              aria-selected={active}
+              onClick={() => onScopeChange(value)}
+              style={{
+                flex: 1,
+                fontSize: 12,
+                fontWeight: active ? 600 : 400,
+                padding: "5px 6px",
+                borderRadius: 6,
+                border: "none",
+                cursor: "pointer",
+                fontFamily: "inherit",
+                backgroundColor: active ? "#FFFFFF" : "transparent",
+                color: active ? "#1B1817" : "#6E6660",
+                boxShadow: active ? "0 1px 2px rgba(0,0,0,0.06)" : "none",
+                transition: "background 0.15s, color 0.15s",
+              }}
+            >
+              {label}
+            </button>
+          );
+        })}
       </div>
       <div style={{ flex: 1, overflowY: "auto", padding: "0 8px 12px" }}>
         {sessions.length === 0 && (
