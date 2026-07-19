@@ -4,13 +4,15 @@
  * Migration Report tab (report restructure). Section order:
  *   executive summary → run snapshot (frozen per run) → retirement
  *   candidates → Tier 1 grouped by rule → Tier 2 grouped by object →
- *   Tier 3 collapsed → run history.
+ *   Tier 3 collapsed → findings register (flat, mirrors the CSV export) →
+ *   run history.
  * The MD/CSV exports (lib/report/render.ts) follow the same order.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Card from "../../../../../components/ui/Card";
+import DataTable from "../../../../../components/ui/DataTable";
 import GradeBar from "../../../../../components/ui/GradeBar";
 import PipelineStages, { type StageView } from "../../../../../components/PipelineStages";
 import { buildRepoFileUrl, isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../../lib/source-links";
@@ -390,28 +392,27 @@ export default function ReportTab() {
             ) : data.retirement.length === 0 ? (
               <p style={{ fontSize: 13, color: "#6E6660" }}>Usage data present; no objects met the retirement criteria.</p>
             ) : (
-              <table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}>
-                <thead>
-                  <tr style={{ textAlign: "left", color: "#6E6660" }}>
-                    <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Object</th>
-                    <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Type</th>
-                    <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Calls (24m)</th>
-                    <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Last executed</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.retirement.map((r) => (
-                    <tr key={r.name}>
-                      <td style={{ padding: "6px 8px", fontFamily: "JetBrains Mono, monospace" }}>
+              <DataTable
+                rows={data.retirement}
+                rowKey={(r) => r.name}
+                columns={[
+                  {
+                    header: "Object",
+                    render: (r) => (
+                      <span style={{ fontFamily: "JetBrains Mono, monospace" }}>
                         <ObjectLink name={r.name} wsPath={wsPath} />
-                      </td>
-                      <td style={{ padding: "6px 8px" }}>{r.object_type}</td>
-                      <td style={{ padding: "6px 8px" }}>{r.call_count_24m}{r.simulated ? " (simulated)" : ""}</td>
-                      <td style={{ padding: "6px 8px" }}>{r.last_executed ? `${String(r.last_executed).slice(0, 10)}${r.simulated ? " (simulated)" : ""}` : "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </span>
+                    ),
+                  },
+                  { header: "Type", render: (r) => r.object_type },
+                  { header: "Calls (24m)", render: (r) => `${r.call_count_24m}${r.simulated ? " (simulated)" : ""}`, nowrap: true },
+                  {
+                    header: "Last executed",
+                    render: (r) => (r.last_executed ? `${String(r.last_executed).slice(0, 10)}${r.simulated ? " (simulated)" : ""}` : "—"),
+                    nowrap: true,
+                  },
+                ]}
+              />
             )}
           </Card>
 
@@ -452,6 +453,11 @@ export default function ReportTab() {
             {showTier3 && <div style={{ marginTop: 12 }}><FlatFindingList findings={tiered(3)} fileUrl={fileUrl} /></div>}
           </Card>
 
+          {/* 7 — findings register: the flat export table, one row per finding */}
+          {data.run && data.findings.length > 0 && (
+            <FindingsRegister findings={data.findings} wsPath={wsPath} fileUrl={fileUrl} />
+          )}
+
           {debug && data.suppressed && (
             <Card>
               <button
@@ -468,7 +474,7 @@ export default function ReportTab() {
             </Card>
           )}
 
-          {/* 7 — run history */}
+          {/* 8 — run history */}
           {(runStatus?.history?.length ?? 0) > 0 && (
             <Card>
               <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Run history</h3>
@@ -644,26 +650,43 @@ function Tier1Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPat
                 {first.replacement}
               </div>
             )}
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
-              {list.map((f, i) => (
-                <div key={i}>
-                  <div style={{ fontSize: 13, fontWeight: 600, fontFamily: "JetBrains Mono, monospace", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <ObjectLink name={f.object_name} wsPath={wsPath} />
-                    <Chip>{categoryLabel(f.category)}</Chip>
-                    {(f.process_areas ?? []).map((a) => (
-                      <Chip key={a}>{a}</Chip>
-                    ))}
-                    {f.evidence_file && (
-                      <FileRef file={f.evidence_file} line={f.evidence_line} url={fileUrl(f.evidence_file, f.evidence_line)} />
-                    )}
-                  </div>
-                  {f.evidence && (
-                    <pre style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: 8, marginTop: 4, whiteSpace: "pre-wrap" }}>
+            <div style={{ marginTop: 10 }}>
+              <DataTable
+                rows={list}
+                rowKey={(f, i) => `${f.object_name}:${f.evidence_line ?? i}`}
+                columns={[
+                  {
+                    header: "Object",
+                    render: (f) => (
+                      <span style={{ fontFamily: "JetBrains Mono, monospace", fontWeight: 600 }}>
+                        <ObjectLink name={f.object_name} wsPath={wsPath} />
+                      </span>
+                    ),
+                  },
+                  { header: "Category", render: (f) => categoryLabel(f.category), nowrap: true },
+                  {
+                    header: "Process areas",
+                    render: (f) => ((f.process_areas ?? []).length > 0 ? (f.process_areas ?? []).join(" · ") : "—"),
+                  },
+                  {
+                    header: "Location",
+                    render: (f) =>
+                      f.evidence_file ? (
+                        <FileRef file={f.evidence_file} line={f.evidence_line} url={fileUrl(f.evidence_file, f.evidence_line)} />
+                      ) : (
+                        "—"
+                      ),
+                    nowrap: true,
+                  },
+                ]}
+                expandContent={(f) =>
+                  f.evidence ? (
+                    <pre style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: 8, margin: 0, whiteSpace: "pre-wrap" }}>
                       {f.evidence}
                     </pre>
-                  )}
-                </div>
-              ))}
+                  ) : null
+                }
+              />
             </div>
           </div>
         );
@@ -691,22 +714,188 @@ function Tier2Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPat
                 {list.length} finding{list.length === 1 ? "" : "s"}
               </span>
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
-              {list.map((f, i) => (
-                <div key={i}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: "#1B1817" }}>
-                    {f.title}
-                    {f.sap_note && <span style={{ fontWeight: 400, color: "#6E6660" }}> · SAP Note {f.sap_note}</span>}
+            <div style={{ marginTop: 8 }}>
+              <DataTable
+                rows={list}
+                rowKey={(f, i) => `${f.object_name}:${f.title}:${i}`}
+                columns={[
+                  {
+                    header: "Finding",
+                    render: (f) => <span style={{ fontWeight: 600, color: "#1B1817" }}>{f.title}</span>,
+                  },
+                  {
+                    header: "SAP Note",
+                    render: (f) =>
+                      f.sap_note ? (
+                        f.source_url ? (
+                          <a href={f.source_url} target="_blank" rel="noreferrer" style={{ color: "#CC420B", fontWeight: 600, textDecoration: "none" }}>
+                            {f.sap_note}
+                          </a>
+                        ) : (
+                          f.sap_note
+                        )
+                      ) : (
+                        "—"
+                      ),
+                    nowrap: true,
+                  },
+                  {
+                    header: "Location",
+                    render: (f) =>
+                      f.evidence_file ? (
+                        <FileRef file={f.evidence_file} line={f.evidence_line} url={fileUrl(f.evidence_file, f.evidence_line)} />
+                      ) : (
+                        "—"
+                      ),
+                    nowrap: true,
+                  },
+                ]}
+                expandContent={(f) => (
+                  <div>
+                    <div style={{ fontSize: 12, color: "#6E6660", whiteSpace: "pre-wrap" }}>{f.detail}</div>
+                    <EvidenceSnippet f={f} fileUrl={fileUrl} />
                   </div>
-                  <div style={{ fontSize: 12, color: "#6E6660", marginTop: 2, whiteSpace: "pre-wrap" }}>{f.detail}</div>
-                  <EvidenceSnippet f={f} fileUrl={fileUrl} />
-                </div>
-              ))}
+                )}
+              />
             </div>
           </div>
         );
       })}
     </div>
+  );
+}
+
+const TIER_BADGE_STYLES: Record<number, { color: string; backgroundColor: string }> = {
+  1: { color: "#CC420B", backgroundColor: "#FCEDE4" },
+  2: { color: "#6E6660", backgroundColor: "#F0EDE8" },
+  3: { color: "#A49C95", backgroundColor: "#FAF8F5" },
+};
+
+function TierBadge({ tier }: { tier: number }) {
+  const s = TIER_BADGE_STYLES[tier] ?? TIER_BADGE_STYLES[3];
+  return (
+    <span style={{ fontSize: 11, fontWeight: 600, borderRadius: 6, padding: "1px 7px", whiteSpace: "nowrap", ...s }}>
+      Tier {tier}
+    </span>
+  );
+}
+
+/** Round filter pill — same visual as the objects tab's grade pills. */
+function FilterPill({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        fontSize: 12,
+        fontWeight: 600,
+        color: active ? "#FFFFFF" : "#6E6660",
+        backgroundColor: active ? "#F04E0D" : "#FFFFFF",
+        border: `1px solid ${active ? "#F04E0D" : "#E8E2DB"}`,
+        borderRadius: 999,
+        padding: "4px 11px",
+        cursor: "pointer",
+        fontFamily: "inherit",
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+/** Findings register — the same flat table the CSV export produces, one row
+ *  per finding in export order, with evidence and detail behind row expand. */
+function FindingsRegister({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPath: (tab: string, qs?: string) => string; fileUrl: FileUrlFn }) {
+  const [tierFilter, setTierFilter] = useState<number | null>(null);
+  const counts = useMemo(() => {
+    const c: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
+    for (const f of findings) c[f.tier] = (c[f.tier] ?? 0) + 1;
+    return c;
+  }, [findings]);
+  const rows = tierFilter === null ? findings : findings.filter((f) => f.tier === tierFilter);
+
+  return (
+    <Card>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 2 }}>
+        <h3 style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>Findings register</h3>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <FilterPill label={`All · ${findings.length}`} active={tierFilter === null} onClick={() => setTierFilter(null)} />
+          {[1, 2, 3].map((t) => (
+            <FilterPill
+              key={t}
+              label={`Tier ${t} · ${counts[t] ?? 0}`}
+              active={tierFilter === t}
+              onClick={() => setTierFilter(t)}
+            />
+          ))}
+        </div>
+      </div>
+      <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
+        Every finding as one row — the same rows, in the same order, as the CSV export. Click a row
+        for the full detail, code evidence, and suggested replacement.
+      </p>
+      <DataTable
+        rows={rows}
+        rowKey={(f, i) => `${f.tier}:${f.object_name}:${f.evidence_line ?? "x"}:${i}`}
+        columns={[
+          { header: "Tier", render: (f) => <TierBadge tier={f.tier} />, nowrap: true },
+          {
+            header: "Object",
+            render: (f) => (
+              <span style={{ fontFamily: "JetBrains Mono, monospace", fontWeight: 600 }}>
+                <ObjectLink name={f.object_name} wsPath={wsPath} />
+              </span>
+            ),
+          },
+          { header: "Type", render: (f) => f.object_type, nowrap: true },
+          { header: "Finding", render: (f) => <span style={{ color: "#1B1817" }}>{f.title}</span>, width: "34%" },
+          {
+            header: "SAP Note",
+            render: (f) =>
+              f.sap_note ? (
+                f.source_url ? (
+                  <a href={f.source_url} target="_blank" rel="noreferrer" style={{ color: "#CC420B", fontWeight: 600, textDecoration: "none" }}>
+                    {f.sap_note}
+                  </a>
+                ) : (
+                  f.sap_note
+                )
+              ) : (
+                "—"
+              ),
+            nowrap: true,
+          },
+          {
+            header: "Location",
+            render: (f) =>
+              f.evidence_file ? (
+                <FileRef file={f.evidence_file} line={f.evidence_line} url={fileUrl(f.evidence_file, f.evidence_line)} />
+              ) : (
+                "—"
+              ),
+            nowrap: true,
+          },
+        ]}
+        expandContent={(f) => (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {f.detail && <div style={{ fontSize: 12, color: "#6E6660", whiteSpace: "pre-wrap" }}>{f.detail}</div>}
+            <EvidenceSnippet f={f} fileUrl={fileUrl} />
+            {f.replacement && (
+              <div style={{ fontSize: 12, color: "#1B1817", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "6px 10px", alignSelf: "flex-start" }}>
+                <span style={{ fontWeight: 600, color: "#CC420B" }}>Replacement: </span>
+                {f.replacement}
+              </div>
+            )}
+            {f.validator && (
+              <div style={{ fontSize: 11, color: "#A49C95" }}>
+                Validator <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{f.validator}</span>
+                {f.validator_passed != null && ` — ${f.validator_passed ? "passed" : "failed"}`}
+              </div>
+            )}
+          </div>
+        )}
+        emptyText="No findings in this tier."
+      />
+    </Card>
   );
 }
 
