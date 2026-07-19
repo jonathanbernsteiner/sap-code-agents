@@ -292,7 +292,8 @@ export default function ReportTab() {
                 </span>
               </div>
               <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 14 }}>
-                Frozen when this run finished — every number computed by SQL; Tier 3 never counted.
+                The headline numbers of this analysis run, frozen when it finished. Every number is
+                computed directly from the database; unverified observations (Tier 3) are never counted.
                 Source:{" "}
                 {isRepoUrl(data.source) ? (
                   <a
@@ -310,12 +311,13 @@ export default function ReportTab() {
               </p>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 16 }}>
-                <Stat label="Tier 1 (machine-verified)" value={snap.tiers["1"]} accent />
-                <Stat label="Tier 2 (evidence-linked)" value={snap.tiers["2"]} />
-                <Stat label="Affected objects" value={snap.affected_objects} />
+                <Stat label="Tier 1 (machine-verified)" value={snap.tiers["1"]} accent hint="Incompatibilities confirmed by deterministic checks — these will break in S/4HANA." />
+                <Stat label="Tier 2 (evidence-linked)" value={snap.tiers["2"]} hint="Suspected issues with cited code evidence; an expert should confirm them." />
+                <Stat label="Affected objects" value={snap.affected_objects} hint="Objects with at least one Tier-1 or Tier-2 finding." />
                 <Stat
                   label="Retirement candidates"
                   value={snap.retirement_candidates === null ? "n/a" : snap.retirement_candidates}
+                  hint="Unused objects you could delete instead of migrating."
                 />
               </div>
 
@@ -378,7 +380,8 @@ export default function ReportTab() {
               )}
             </h3>
             <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-              Pure SQL: zero calls in 24 months and no inbound references from other objects.
+              Objects nothing calls and that never ran in the last 24 months — likely safe to retire
+              instead of migrating. Determined purely from usage statistics and reference counts.
             </p>
             {!data.has_usage_data ? (
               <p style={{ fontSize: 13, color: "#6E6660" }}>
@@ -418,8 +421,9 @@ export default function ReportTab() {
               Tier 1 — machine-verified by deterministic validators
             </h3>
             <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-              {tiered(1).length} findings, grouped by incompatibility rule — the rule&apos;s explanation and
-              replacement are stated once; every instance was confirmed by its validator on the cited line.
+              Code that will not work in S/4HANA, confirmed by automated checks on the cited line —
+              {" "}{tiered(1).length} findings, grouped by incompatibility rule with its explanation and
+              suggested replacement stated once per rule.
             </p>
             <Tier1Groups findings={tiered(1)} wsPath={wsPath} fileUrl={fileUrl} />
           </Card>
@@ -430,8 +434,9 @@ export default function ReportTab() {
               Tier 2 — evidence-linked, needs expert review
             </h3>
             <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-              {tiered(2).length} findings, grouped by object — each citation was located verbatim in the
-              stored source; the interpretation is not machine-verified.
+              Suspected issues a consultant should confirm — {tiered(2).length} findings, grouped by
+              object. Each cites a real line from the stored source, but the interpretation is not
+              machine-verified.
             </p>
             <Tier2Groups findings={tiered(2)} wsPath={wsPath} fileUrl={fileUrl} />
           </Card>
@@ -525,13 +530,14 @@ function reportStages(status: RunStatus): StageView[] {
 
 type FileUrlFn = (path: string | null, line?: number | null) => string | null;
 
-function Stat({ label, value, accent }: { label: string; value: number | string; accent?: boolean }) {
+function Stat({ label, value, accent, hint }: { label: string; value: number | string; accent?: boolean; hint?: string }) {
   return (
     <div>
       <div style={{ fontSize: 22, fontWeight: 600, color: accent ? "#CC420B" : "#1B1817" }}>
         {typeof value === "number" ? Number(value).toLocaleString("en-US") : value}
       </div>
       <div style={{ fontSize: 12, color: "#6E6660" }}>{label}</div>
+      {hint && <div style={{ fontSize: 11, color: "#A49C95", marginTop: 3, lineHeight: 1.45 }}>{hint}</div>}
     </div>
   );
 }

@@ -10,7 +10,6 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Card from "../../../../../components/ui/Card";
 import GradeBar from "../../../../../components/ui/GradeBar";
-import { GRADE_SCALE_EXPLANATION } from "../../../../../components/ui/GradeBadge";
 
 interface Overview {
   workspace: string;
@@ -71,12 +70,15 @@ export default function OverviewTab() {
         <>
           {/* 1 — header stats */}
           <Card>
-            <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>System overview</h2>
+            <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 2 }}>System overview</h2>
+            <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
+              What was ingested from this system&apos;s custom code and how completely it could be analyzed.
+            </p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
-              <Stat label="Objects" value={num(data.header.objects)} />
-              <Stat label="Call edges" value={num(data.header.edges)} />
-              <Stat label="Table accesses" value={num(data.header.table_accesses)} />
-              <Stat label="Parse success" value={data.header.parse_rate} />
+              <Stat label="Objects" value={num(data.header.objects)} hint="Custom code objects ingested: programs, classes, tables, enhancements, interfaces." />
+              <Stat label="Call edges" value={num(data.header.edges)} hint="Detected calls between objects — who uses whom." />
+              <Stat label="Table accesses" value={num(data.header.table_accesses)} hint="Places where code reads or writes a database table." />
+              <Stat label="Parse success" value={data.header.parse_rate} hint="Share of objects the ABAP parser understood fully." />
             </div>
           </Card>
 
@@ -85,11 +87,12 @@ export default function OverviewTab() {
             <Card>
               <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Migration risk grades</h3>
               <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-                Computed per object from the latest report run&apos;s findings (
-                {String(data.run.finished_at).slice(0, 16).replace("T", " ")}). Click a segment to see the objects.
+                Each object gets a grade from A (clean) to D (needs rework) based on the S/4HANA
+                incompatibilities the latest report run (
+                {String(data.run.finished_at).slice(0, 16).replace("T", " ")}) found in it. Click a grade to
+                see its objects.
               </p>
-              <GradeBar grades={data.grades} onClick={gotoGrade} />
-              <p style={{ fontSize: 11, color: "#A49C95", marginTop: 12 }}>{GRADE_SCALE_EXPLANATION}</p>
+              <GradeBar grades={data.grades} onClick={gotoGrade} detailed />
             </Card>
           ) : (
             <Card>
@@ -109,7 +112,11 @@ export default function OverviewTab() {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
             {/* 3 — usage data coverage */}
             <Card>
-              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Usage data coverage</h3>
+              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Usage data coverage</h3>
+              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 10 }}>
+                How many objects have production usage statistics (how often they actually run). This is
+                what identifies dead code you can retire instead of migrating.
+              </p>
               {data.usage.rows === 0 ? (
                 <p style={{ fontSize: 13, color: "#6E6660" }}>
                   No usage data — retirement analysis unavailable.
@@ -133,7 +140,10 @@ export default function OverviewTab() {
 
             {/* 4 — categories */}
             <Card>
-              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Object categories</h3>
+              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Object categories</h3>
+              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 10 }}>
+                What kinds of custom objects make up this system.
+              </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 {data.header.categories.map((c) => (
                   <div key={c.category ?? "none"} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
@@ -179,15 +189,17 @@ export default function OverviewTab() {
             <Card>
               <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Findings summary</h3>
               <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-                From the latest report run. Severity is seeded per rule; Tier-2 findings without a rule are unrated.
+                S/4HANA incompatibilities found in the latest report run. Tier 1 = machine-verified by
+                static checks; Tier 2 = flagged with linked evidence but not machine-confirmed.
               </p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 12 }}>
-                <Stat label="Tier 1 — high severity" value={num(sev(1, "high"))} accent />
-                <Stat label="Tier 1 — medium severity" value={num(sev(1, "medium"))} />
-                <Stat label="Tier 2 (evidence-linked)" value={num(tierTotal(2))} />
+                <Stat label="Tier 1 — high severity" value={num(sev(1, "high"))} accent hint="Machine-verified, blocks migration: the construct is removed outright in S/4HANA." />
+                <Stat label="Tier 1 — medium severity" value={num(sev(1, "medium"))} hint="Machine-verified but adaptable — behavior changes rather than removal." />
+                <Stat label="Tier 2 (evidence-linked)" value={num(tierTotal(2))} hint="Flagged with linked code evidence; needs human review to confirm." />
                 <Stat
                   label="Retirement candidates"
                   value={data.retirement_candidates === null ? "n/a" : num(data.retirement_candidates)}
+                  hint="Objects with zero recorded production usage — candidates to delete instead of migrate."
                 />
               </div>
               <div style={{ display: "flex", gap: 12 }}>
@@ -208,11 +220,12 @@ export default function OverviewTab() {
   );
 }
 
-function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+function Stat({ label, value, accent, hint }: { label: string; value: string; accent?: boolean; hint?: string }) {
   return (
     <div>
       <div style={{ fontSize: 20, fontWeight: 600, color: accent ? "#CC420B" : "#1B1817" }}>{value}</div>
       <div style={{ fontSize: 12, color: "#6E6660" }}>{label}</div>
+      {hint && <div style={{ fontSize: 11, color: "#A49C95", marginTop: 3, lineHeight: 1.45 }}>{hint}</div>}
     </div>
   );
 }

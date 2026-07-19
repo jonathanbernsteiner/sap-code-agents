@@ -17,13 +17,21 @@ export const GRADE_COLORS: Record<string, { bg: string; text: string }> = {
   Ungraded: { bg: "#D8D2CB", text: "#1B1817" },
 };
 
+/** Per-grade plain-language meaning: short name + one-line description. */
+export const GRADE_MEANINGS: Record<string, { name: string; description: string }> = {
+  A: { name: "Clean", description: "No S/4HANA incompatibilities found." },
+  B: { name: "Review", description: "Evidence-linked findings only (Tier 2) — worth a look, not confirmed blockers." },
+  C: { name: "Needs fixes", description: "Machine-verified incompatibilities (Tier 1) that must be adapted." },
+  D: { name: "Rework", description: "Uses constructs removed outright in S/4HANA — code must be rewritten." },
+  Ungraded: { name: "Ungraded", description: "Not covered by a report run yet." },
+};
+
 export const GRADE_SCALE_EXPLANATION =
   "Migration Risk Grade — computed per report run from persisted findings: " +
-  "D = Tier-1 finding from a severity-high rule (construct removed outright in S/4HANA) · " +
-  "C = Tier-1 finding, none severity-high · " +
-  "B = Tier-2 finding only · " +
-  "A = no Tier-1/Tier-2 findings · " +
-  "– = not covered by a report run yet.";
+  ["A", "B", "C", "D", "Ungraded"]
+    .map((g) => `${g === "Ungraded" ? "–" : g} = ${GRADE_MEANINGS[g].description.replace(/\.$/, "")}`)
+    .join(" · ") +
+  ".";
 
 export default function GradeBadge({ grade, size = 18 }: { grade: Grade; size?: number }) {
   const c = GRADE_COLORS[grade ?? "Ungraded"];

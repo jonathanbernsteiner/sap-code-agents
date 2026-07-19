@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Card from "../../../../../components/ui/Card";
-import GradeBadge, { type Grade } from "../../../../../components/ui/GradeBadge";
+import GradeBadge, { GRADE_COLORS, GRADE_MEANINGS, type Grade } from "../../../../../components/ui/GradeBadge";
 import Markdown, { stripMarkdown } from "../../../../../components/Markdown";
 import MermaidDiagram from "../../../../../components/MermaidDiagram";
 import { buildRepoFileUrl } from "../../../../../lib/source-links";
@@ -179,14 +179,23 @@ export default function ObjectsTab() {
           <PanelLeftClose size={16} />
         </button>
         </div>
-        {(gradeFilter || areaFilter) && (
+        {/* grade filter pills — same filter the overview's grade segments deep-link into */}
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <GradePill label="All" active={gradeFilter === ""} onClick={() => setGradeFilter("")} />
+          {(["A", "B", "C", "D", "Ungraded"] as const).map((g) => (
+            <GradePill
+              key={g}
+              label={g}
+              color={GRADE_COLORS[g].bg}
+              title={GRADE_MEANINGS[g].description}
+              active={gradeFilter === g}
+              onClick={() => setGradeFilter(g)}
+            />
+          ))}
+        </div>
+        {areaFilter && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {gradeFilter && (
-              <FilterChip label={`Grade: ${gradeFilter}`} onClear={() => setGradeFilter("")} />
-            )}
-            {areaFilter && (
-              <FilterChip label={`Process: ${areaFilter}`} onClear={() => setAreaFilter("")} />
-            )}
+            <FilterChip label={`Process: ${areaFilter}`} onClear={() => setAreaFilter("")} />
           </div>
         )}
         {/* right padding = gutter for the overlay scrollbar, so the thumb
@@ -293,7 +302,11 @@ export default function ObjectsTab() {
 
             {detail.findings.length > 0 && (
               <Card>
-                <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 10 }}>S/4HANA findings</h3>
+                <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>S/4HANA findings</h3>
+                <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 10 }}>
+                  Incompatibilities found in this object. Tier 1 = machine-verified on the cited line;
+                  Tier 2 = evidence-linked, needs expert review.
+                </p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   {detail.findings.map((f, i) => (
                     <div key={i} style={{ borderLeft: `3px solid ${f.tier === 1 ? "#F04E0D" : f.tier === 2 ? "#A49C95" : "#E8E2DB"}`, paddingLeft: 12 }}>
@@ -394,6 +407,57 @@ function CitationRef({
     >
       {label}
     </a>
+  );
+}
+
+/** Round grade-filter pill; the color dot mirrors the grade ramp so pills and
+ *  overview segments read as the same scale. */
+function GradePill({
+  label,
+  color,
+  title,
+  active,
+  onClick,
+}: {
+  label: string;
+  color?: string;
+  title?: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      title={title}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 6,
+        fontSize: 12,
+        fontWeight: 600,
+        color: active ? "#FFFFFF" : "#6E6660",
+        backgroundColor: active ? "#F04E0D" : "#FFFFFF",
+        border: `1px solid ${active ? "#F04E0D" : "#E8E2DB"}`,
+        borderRadius: 999,
+        padding: "4px 11px",
+        cursor: "pointer",
+        fontFamily: "inherit",
+      }}
+    >
+      {color && (
+        <span
+          style={{
+            width: 9,
+            height: 9,
+            borderRadius: 999,
+            backgroundColor: color,
+            border: active ? "1px solid rgba(255,255,255,0.6)" : "1px solid rgba(0,0,0,0.06)",
+            flexShrink: 0,
+          }}
+        />
+      )}
+      {label}
+    </button>
   );
 }
 
