@@ -14,11 +14,15 @@
     "gen-usage": "tsx --env-file=.env.local scripts/gen-usage.ts",
     "seed-rules": "tsx --env-file=.env.local scripts/seed-rules.ts",
     "benchmark": "tsx --env-file=.env.local scripts/benchmark.ts",
-    "report": "tsx --env-file=.env.local scripts/report.ts"
+    "report": "tsx --env-file=.env.local scripts/report.ts",
+    "golden": "vitest run --config vitest.golden.config.ts",
+    "create-company": "tsx --env-file=.env.local scripts/create-company.ts",
+    "test-tenancy": "vitest run tests/tenancy.test.ts"
   },
   "dependencies": {
     "@abaplint/core": "^2.113.0",
     "@anthropic-ai/sdk": "^0.57.0",
+    "@supabase/ssr": "^0.12.3",
     "@supabase/supabase-js": "^2.52.0",
     "isomorphic-git": "^1.38.7",
     "lucide-react": "^1.25.0",
