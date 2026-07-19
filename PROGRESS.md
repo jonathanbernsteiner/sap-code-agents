@@ -47,6 +47,31 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~18:10 — **CO-03 behind-login production verification complete**
+  (the open item from ~17:10; done with the E2E fixture account, the user's
+  own "Codeatlas HQ" invite left untouched). Browser (real Chrome on prod):
+  login as codeatlas-e2e@example.com → /overview shows 3 workspaces (company's
+  abap2xlsx + both examples badged, SIMULATED-usage label) · chat behind auth
+  streams a real tool-grounded answer (3 tool calls, session persisted,
+  auto-title, honest "I don't know" — no fabrication) · "My chats/All company
+  chats" toggle · sidebar-footer avatar menu (name, company, admin-only
+  Company settings) · Company settings: member list, invite created for
+  colleague-e2e@example.com with copyable link + honest "no email could be
+  sent" notice, pending list with revoke · Profile settings: display name
+  editable + Saved., email/company read-only · logout → /login. API (prod,
+  colleague journey): accept 200 → profile member of E2E Test Co · scope=mine
+  0, scope=company shows admin's chat is_mine:false creator "E2E Runner" ·
+  transcript readable 200, continue 403 ("colleagues' chats are read-only"),
+  delete 403 (creator-only) · change-password ok, old password rejected, new
+  works · reset-password neutral for unknown emails (existing hit Supabase's
+  2/hr mailer rate limit — UI always shows the same neutral confirmation
+  either way; SMTP documented in README). UI feedback applied: auth pages
+  stripped to a plain centered card (no logo dot/product name — login is
+  company-agnostic), commit 4f1b924, deployed from a clean worktree of HEAD
+  (concurrent CO-06 session's in-flight edits excluded) and verified live.
+  Empty-looking first paints on /overview and /company were cold-function
+  latency (API responses verified correct in the same tab), not bugs.
+
 - 2026-07-19 ~17:10 — **Change Order 01 Goal B E2E complete; all change
   orders (01/02/03) closed.** Picked up after the CO-03 session ended: the
   in-flight abap2xlsx re-ingestion job (1f471b72, started ~16:57 after the
