@@ -89,6 +89,31 @@ body {
   color: #6e6660;
 }
 
+/* Print / Export PDF — the report page triggers window.print(); the app
+   chrome carries Tailwind's print:hidden, these rules undo the screen-only
+   layout (fixed offsets, bounded scroll panes) so the content paginates. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  main {
+    margin-left: 0 !important;
+    padding-top: 0 !important;
+  }
+  [data-print-frame] {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  [data-print-pane] {
+    overflow: visible !important;
+  }
+  tr,
+  pre {
+    break-inside: avoid;
+  }
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar {
   width: 6px;

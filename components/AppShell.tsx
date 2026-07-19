@@ -8,8 +8,12 @@ import TopBar from "./layout/TopBar";
 export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <Sidebar />
-      <TopBar />
+      {/* contents = no layout impact on screen; print:hidden drops the fixed
+          chrome from PDF exports (globals.css resets main's offsets) */}
+      <div className="contents print:hidden">
+        <Sidebar />
+        <TopBar />
+      </div>
       <main
         style={{ marginLeft: 56, paddingTop: 56 }}
         className="min-h-screen"

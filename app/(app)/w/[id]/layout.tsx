@@ -60,12 +60,12 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
   return (
     // Rail + content pane; the pane scrolls on its own so the rail stays
     // fixed (the Objects section relies on the bounded height).
-    <div style={{ display: "flex", height: "calc(100vh - 56px)", overflow: "hidden", backgroundColor: "#F6F4F1" }}>
+    <div data-print-frame style={{ display: "flex", height: "calc(100vh - 56px)", overflow: "hidden", backgroundColor: "#F6F4F1" }}>
       {/* Second-level rail — Settings' SectionSidebar pattern with the
           system identity block on top. No overflow clipping: the switcher
           dropdown (280px) extends past the 240px rail. */}
       <nav
-        className="shrink-0"
+        className="shrink-0 print:hidden"
         style={{ width: 240, borderRight: "1px solid #E8E2DB", backgroundColor: "#F6F4F1" }}
         aria-label="System sections"
       >
@@ -93,7 +93,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
         </div>
       </nav>
 
-      <div style={{ flex: 1, minWidth: 0, overflowY: "auto" }}>
+      <div data-print-pane style={{ flex: 1, minWidth: 0, overflowY: "auto" }}>
         {notFound ? (
           <div style={{ padding: 24 }}>
             <p style={{ fontSize: 14, color: "#6E6660" }}>

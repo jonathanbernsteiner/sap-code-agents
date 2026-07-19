@@ -208,7 +208,7 @@ export default function ReportTab() {
       {/* actions */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h2 style={{ fontSize: 16, fontWeight: 600, margin: 0 }}>S/4HANA migration report</h2>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div className="print:hidden" style={{ display: "flex", gap: 8 }}>
           {data && data.kind !== "example" && (
             <button
               onClick={startRun}
@@ -230,11 +230,20 @@ export default function ReportTab() {
           >
             Export CSV
           </a>
+          {/* PDF = the browser's print-to-PDF over this page; print CSS strips
+              the app chrome and paginates the cards. WYSIWYG: expanded rows
+              and Tier 3 print exactly as shown on screen. */}
+          <button
+            onClick={() => window.print()}
+            style={{ fontSize: 13, fontWeight: 600, color: "#1B1817", backgroundColor: "#FFFFFF", border: "1px solid #E8E2DB", borderRadius: 8, padding: "8px 14px", cursor: "pointer", fontFamily: "inherit" }}
+          >
+            Export PDF
+          </button>
         </div>
       </div>
 
       {runError && (
-        <div style={{ fontSize: 13, color: "#CC420B", backgroundColor: "#FCEDE4", border: "1px solid #F6D9CB", borderRadius: 8, padding: "10px 12px" }}>
+        <div className="print:hidden" style={{ fontSize: 13, color: "#CC420B", backgroundColor: "#FCEDE4", border: "1px solid #F6D9CB", borderRadius: 8, padding: "10px 12px" }}>
           {runError}
         </div>
       )}
@@ -242,7 +251,7 @@ export default function ReportTab() {
       {/* CO-06 — live pipeline while a run is active; a failed run keeps its
           failing stage + error visible */}
       {showPipeline && runStatus?.run && (
-        <Card>
+        <Card className="print:hidden">
           <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Report pipeline</h3>
           <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
             {runStatus.run.stage === "queued"
