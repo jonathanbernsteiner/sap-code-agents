@@ -80,22 +80,24 @@ Final self-check evidence:
   `npm run build` (gate runs) replaced `.next` under it — restarted with a
   clean cache; use a separate build dir or stop dev before builds to avoid.
 
-Open items / known variance:
+Open items / known variance (updated 2026-07-20 after the follow-up run):
 
-- **Tier 3 flaps 0–2 per run** (unlocatable-quote observations; by design
-  never counted in headlines, never carried — carrying unverifiable items
-  would violate re-verification). Visible only in the collapsed Tier-3
-  header count and debug surfaces. If demo-bulletproof Tier-3 is wanted:
-  either suppress persistence of unlocatable observations or pin them via
-  a suppression rule — deliberate product decision, not taken unilaterally.
+- **Tier 3: resolved by design + label** (user decision). Every surface now
+  says "unverified observations from this run — transient by design: not
+  persisted across runs, never counted." The 0–2 per-run variance is
+  explained, not hidden; Tiers 1–2 remain the stable, pinned sets.
 - Sticky Tier-2 sets can still legitimately GROW when a run discovers a
   genuinely new cause (it then persists); golden gate enforces no-loss /
-  no-rewording, not no-growth.
-- Smoke-test account left in place for demo rehearsal:
-  smoke-overnight@example.com (company "Smoke Test Co") — delete via
-  Supabase if unwanted.
-- Not deployed to production (no deploy was requested); local main is
-  8 commits ahead of origin — push + `vercel` deploy when ready.
+  no-rewording, not no-growth. Demo sentence: "findings can be added,
+  never lost or reworded."
+- **Deployed to production** 2026-07-20: push of main (b4db707…cb2a310)
+  auto-triggered the Vercel build → Ready; click-path re-verified on
+  https://sap-code-agents.vercel.app under the real account (rule catalog,
+  report with recommendation/inventory/quadrant, exec summary 9 T1 / 8 T2).
+  Note: the report API cold-starts ~8s on first hit — warm it before
+  recording.
+- Smoke-test account and "Smoke Test Co" **deleted** from Supabase; demo
+  runs as Jonathan Bernsteiner / Demo Corp.
 - The `overview_to-be-deleted/` folder with the old exports/screenshots is
   untouched (user's material; older exports are now outdated).
 
