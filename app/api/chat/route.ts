@@ -11,7 +11,7 @@
  */
 import { NextRequest } from "next/server";
 import { runAgent, type AgentEvent } from "../../../lib/agent/loop";
-import { resolveWorkspace } from "../../../lib/agent/tools";
+import { requireUser, resolveWorkspaceForCompany } from "../../../lib/auth/server";
 import { query } from "../../../lib/db/client";
 import {
   addMessage,
@@ -28,6 +28,8 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 export async function POST(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const body = await req.json().catch(() => null);
   const workspace = body?.workspace;
   const sessionId = body?.sessionId;
@@ -39,19 +41,26 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const ws = await resolveWorkspace(workspace);
+  const ws = await resolveWorkspaceForCompany(workspace, auth.companyId);
   if (!ws) return Response.json({ error: `workspace '${workspace}' not found` }, { status: 404 });
 
   // Resolve or create the session before streaming so errors surface as HTTP.
+  // Continuing a session is creator-only — colleagues' chats are read-only.
   let session;
   let created = false;
   if (sessionId) {
     session = await getSession(String(sessionId));
-    if (!session || session.workspace_id !== ws.id) {
+    if (!session || session.workspace_id !== ws.id || session.company_id !== auth.companyId) {
       return Response.json({ error: "session not found in this workspace" }, { status: 404 });
     }
+    if (session.created_by !== auth.userId) {
+      return Response.json(
+        { error: "colleagues' chats are read-only — start your own chat to continue the topic" },
+        { status: 403 }
+      );
+    }
   } else {
-    session = await createSession(ws.id, fallbackTitle(message));
+    session = await createSession(ws.id, auth.companyId, auth.userId, fallbackTitle(message));
     created = true;
   }
 
@@ -60,7 +69,7 @@ export async function POST(req: NextRequest) {
 
   // Auto-title runs concurrently with the agent; the UI shows the fallback
   // title immediately and swaps it when the "title" event arrives.
-  const titlePromise = created ? generateTitle(ws.id, message) : null;
+  const titlePromise = created ? generateTitle(ws.id, auth.companyId, message) : null;
 
   const { contextNote, turns } = await buildAgentContext(session, [
     ...priorMessages.map((m) => ({ role: m.role, content_md: m.content_md })),
@@ -84,6 +93,7 @@ export async function POST(req: NextRequest) {
       try {
         finalText = await runAgent({
           workspaceName: workspace,
+          companyId: auth.companyId,
           turns,
           contextNote,
           onTraceId: (id) => {

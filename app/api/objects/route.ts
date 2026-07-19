@@ -3,15 +3,20 @@
  * Usage numbers come straight from SQL joins; simulated flag included.
  */
 import { NextRequest } from "next/server";
+import { requireUser, resolveWorkspaceForCompany } from "../../../lib/auth/server";
 import { query } from "../../../lib/db/client";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const workspace = req.nextUrl.searchParams.get("workspace");
   const q = req.nextUrl.searchParams.get("q") ?? "";
   if (!workspace) return Response.json({ error: "workspace required" }, { status: 400 });
+  const ws = await resolveWorkspaceForCompany(workspace, auth.companyId);
+  if (!ws) return Response.json({ error: "workspace not found" }, { status: 404 });
 
   const rows = await query(
     `select o.name, o.object_type, o.category, o.parse_status,

@@ -8,6 +8,9 @@ export interface SessionInfo {
   id: string;
   title: string;
   updated_at: string;
+  /** False for colleagues' sessions ("All company chats" view). */
+  is_mine?: boolean;
+  creator_name?: string;
 }
 
 /** "2m ago" / "3h ago" / "5d ago" — coarse on purpose. */
@@ -37,6 +40,8 @@ export default function ChatSidebar({
   onSelectWorkspace,
   sessions,
   activeSessionId,
+  scope,
+  onScopeChange,
   onNewChat,
   onOpenSession,
   onDeleteSession,
@@ -47,6 +52,8 @@ export default function ChatSidebar({
   onSelectWorkspace: (name: string) => void;
   sessions: SessionInfo[];
   activeSessionId: string | null;
+  scope: "mine" | "company";
+  onScopeChange: (scope: "mine" | "company") => void;
   onNewChat: () => void;
   onOpenSession: (id: string) => void;
   onDeleteSession: (id: string) => void;
@@ -241,11 +248,42 @@ export default function ChatSidebar({
         </button>
       </div>
 
+      {/* Own history by default; toggle for the whole company's (read-only) */}
+      <div style={{ display: "flex", gap: 4, padding: "0 12px 6px" }}>
+        {(
+          [
+            ["mine", "My chats"],
+            ["company", "All company chats"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            onClick={() => onScopeChange(value)}
+            style={{
+              flex: 1,
+              fontSize: 11,
+              fontWeight: 600,
+              padding: "5px 6px",
+              borderRadius: 6,
+              border: "1px solid #E8E2DB",
+              cursor: "pointer",
+              fontFamily: "inherit",
+              backgroundColor: scope === value ? "#FCEDE4" : "#FFFFFF",
+              color: scope === value ? "#CC420B" : "#6E6660",
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {/* History — sessions of the active workspace only, newest first */}
       <div style={{ flex: 1, overflowY: "auto", padding: "6px 12px 12px" }}>
         {sessions.length === 0 && (
           <div style={{ fontSize: 12, color: "#A49C95", padding: "8px 2px" }}>
-            No conversations yet in this workspace.
+            {scope === "mine"
+              ? "No conversations of yours yet in this workspace."
+              : "No company conversations yet in this workspace."}
           </div>
         )}
         {sessions.map((s) => {
@@ -289,9 +327,14 @@ export default function ChatSidebar({
                 >
                   {s.title}
                 </div>
-                <div style={{ fontSize: 11, color: "#A49C95" }}>{relativeTime(s.updated_at)}</div>
+                <div style={{ fontSize: 11, color: "#A49C95" }}>
+                  {scope === "company" && s.is_mine === false && s.creator_name
+                    ? `${s.creator_name} · `
+                    : ""}
+                  {relativeTime(s.updated_at)}
+                </div>
               </button>
-              {confirming ? (
+              {s.is_mine === false ? null : confirming ? (
                 <span style={{ display: "flex", gap: 2, paddingRight: 6, flexShrink: 0 }}>
                   <button
                     onClick={() => {

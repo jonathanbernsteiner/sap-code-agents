@@ -6,6 +6,7 @@
  * "(simulated)" markers on every usage-derived number.
  */
 import { NextRequest } from "next/server";
+import { requireUser, resolveWorkspaceForCompany } from "../../../../lib/auth/server";
 import { PRODUCT_NAME } from "../../../../lib/config";
 import { getReportData, retirementStatement, type ReportData } from "../../../../lib/report/data";
 
@@ -124,9 +125,14 @@ function csv(data: ReportData): string {
 }
 
 export async function GET(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const workspace = req.nextUrl.searchParams.get("workspace");
   const format = req.nextUrl.searchParams.get("format") ?? "md";
   if (!workspace) return Response.json({ error: "workspace required" }, { status: 400 });
+  if (!(await resolveWorkspaceForCompany(workspace, auth.companyId))) {
+    return Response.json({ error: "workspace not found" }, { status: 404 });
+  }
   const data = await getReportData(workspace);
   if (!data) return Response.json({ error: "workspace not found" }, { status: 404 });
 

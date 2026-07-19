@@ -5,35 +5,47 @@ import { useEffect, useState } from "react";
 export interface Profile {
   name: string;
   company: string;
+  email: string;
+  role: "admin" | "member" | "";
+  loaded: boolean;
 }
 
+const EMPTY: Profile = { name: "", company: "", email: "", role: "", loaded: false };
 const EVENT = "profile-changed";
 
-export function loadProfile(): Profile {
-  if (typeof window === "undefined") return { name: "", company: "" };
-  return {
-    name: localStorage.getItem("profile_name") ?? "",
-    company: localStorage.getItem("profile_company") ?? "",
-  };
-}
-
-export function saveProfile(p: Profile) {
-  localStorage.setItem("profile_name", p.name.trim());
-  localStorage.setItem("profile_company", p.company.trim());
+/** Notify all useProfile() consumers to re-fetch (after saving settings). */
+export function profileChanged() {
   window.dispatchEvent(new Event(EVENT));
 }
 
-/** Profile (display name + company) stored locally in this browser. */
+/**
+ * The signed-in user's profile — server-backed (Change Order 03): display
+ * name and role from the profiles table, company from the companies table.
+ */
 export function useProfile(): Profile {
-  const [profile, setProfile] = useState<Profile>({ name: "", company: "" });
+  const [profile, setProfile] = useState<Profile>(EMPTY);
   useEffect(() => {
-    const sync = () => setProfile(loadProfile());
+    let cancelled = false;
+    const sync = () => {
+      fetch("/api/profile")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (cancelled || !d) return;
+          setProfile({
+            name: d.display_name ?? "",
+            company: d.company ?? "",
+            email: d.email ?? "",
+            role: d.role ?? "",
+            loaded: true,
+          });
+        })
+        .catch(() => {});
+    };
     sync();
     window.addEventListener(EVENT, sync);
-    window.addEventListener("storage", sync);
     return () => {
+      cancelled = true;
       window.removeEventListener(EVENT, sync);
-      window.removeEventListener("storage", sync);
     };
   }, []);
   return profile;

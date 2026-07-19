@@ -2,11 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { Search, Settings as SettingsIcon } from "lucide-react";
-import Link from "next/link";
+import { Search } from "lucide-react";
 import { navItems } from "../../lib/navigation";
 import { PRODUCT_NAME } from "../../lib/config";
-import { useProfile } from "../useProfile";
 import { stripMarkdown } from "../Markdown";
 
 interface SearchHit {
@@ -18,7 +16,6 @@ interface SearchHit {
 export default function TopBar() {
   const pathname = usePathname();
   const router = useRouter();
-  const profile = useProfile();
 
   const pageTitle =
     navItems.find(
@@ -80,18 +77,6 @@ export default function TopBar() {
     setQuery("");
     router.push(`/objects?focus=${encodeURIComponent(name)}`);
   };
-
-  // ---- avatar menu ----
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
-    };
-    window.addEventListener("mousedown", onClick);
-    return () => window.removeEventListener("mousedown", onClick);
-  }, []);
-  const initial = (profile.name.trim()[0] ?? "U").toUpperCase();
 
   return (
     <header
@@ -237,68 +222,6 @@ export default function TopBar() {
         )}
       </div>
 
-      {/* Avatar — initial from Settings, click for menu */}
-      <div ref={menuRef} style={{ marginLeft: "auto", position: "relative" }}>
-        <button
-          onClick={() => setMenuOpen((o) => !o)}
-          aria-label="Account menu"
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: "50%",
-            backgroundColor: profile.name ? "#F04E0D" : "#E8E2DB",
-            color: profile.name ? "#FFFFFF" : "#6E6660",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: 13,
-            fontWeight: 600,
-            border: "none",
-            cursor: "pointer",
-            fontFamily: "inherit",
-          }}
-        >
-          {initial}
-        </button>
-        {menuOpen && (
-          <div
-            style={{
-              position: "absolute",
-              top: "calc(100% + 8px)",
-              right: 0,
-              width: 220,
-              backgroundColor: "#FFFFFF",
-              border: "1px solid #E8E2DB",
-              borderRadius: 10,
-              boxShadow: "0 8px 24px rgba(23,20,18,0.12)",
-              overflow: "hidden",
-            }}
-          >
-            <div style={{ padding: "10px 14px", borderBottom: "1px solid #E8E2DB" }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#1B1817" }}>
-                {profile.name || "Name not set"}
-              </div>
-              <div style={{ fontSize: 12, color: "#6E6660" }}>{profile.company || "Company not set"}</div>
-            </div>
-            <Link
-              href="/settings"
-              onClick={() => setMenuOpen(false)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "9px 14px",
-                fontSize: 13,
-                color: "#1B1817",
-                textDecoration: "none",
-              }}
-            >
-              <SettingsIcon size={14} style={{ color: "#6E6660" }} />
-              Settings
-            </Link>
-          </div>
-        )}
-      </div>
     </header>
   );
 }

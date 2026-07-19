@@ -58,9 +58,11 @@ export async function runAgent(opts: {
   contextNote?: string;
   /** Receives the id of the trace row written for this run. */
   onTraceId?: (traceId: number) => void;
+  /** Company scope for workspace visibility (set on all API paths). */
+  companyId?: string;
 }): Promise<string> {
-  const { workspaceName, turns, onEvent, contextNote, onTraceId } = opts;
-  const ws = await resolveWorkspace(workspaceName);
+  const { workspaceName, turns, onEvent, contextNote, onTraceId, companyId } = opts;
+  const ws = await resolveWorkspace(workspaceName, companyId);
   if (!ws) {
     await onEvent({ type: "error", message: `workspace '${workspaceName}' not found` });
     await onEvent({ type: "done", toolCalls: 0 });

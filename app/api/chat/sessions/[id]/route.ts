@@ -1,18 +1,23 @@
 /**
- * One chat session: GET → full transcript (incl. stored tool-call rows),
- * DELETE → remove session + messages (cascade).
+ * One chat session: GET → full transcript (company-visible, so colleagues
+ * can read each other's chats), DELETE → creator only.
  */
 import { NextRequest } from "next/server";
+import { requireUser } from "../../../../../lib/auth/server";
 import { query } from "../../../../../lib/db/client";
 import { deleteSession, getMessages, getSession } from "../../../../../lib/chat/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const { id } = await ctx.params;
   const session = await getSession(id);
-  if (!session) return Response.json({ error: "session not found" }, { status: 404 });
+  if (!session || session.company_id !== auth.companyId) {
+    return Response.json({ error: "session not found" }, { status: 404 });
+  }
   const wsRows = await query<{ name: string }>(`select name from workspaces where id = $1`, [
     session.workspace_id,
   ]);
@@ -22,6 +27,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       id: session.id,
       title: session.title,
       workspace: wsRows[0]?.name,
+      is_mine: session.created_by === auth.userId,
       created_at: session.created_at,
       updated_at: session.updated_at,
     },
@@ -36,9 +42,17 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   });
 }
 
-export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const { id } = await ctx.params;
-  const deleted = await deleteSession(id);
-  if (!deleted) return Response.json({ error: "session not found" }, { status: 404 });
+  const session = await getSession(id);
+  if (!session || session.company_id !== auth.companyId) {
+    return Response.json({ error: "session not found" }, { status: 404 });
+  }
+  const deleted = await deleteSession(id, auth.userId);
+  if (!deleted) {
+    return Response.json({ error: "only the session's creator can delete it" }, { status: 403 });
+  }
   return Response.json({ deleted: true });
 }

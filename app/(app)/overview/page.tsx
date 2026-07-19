@@ -1,7 +1,7 @@
 "use client";
 
-import Card from "../../components/ui/Card";
-import { useWorkspace } from "../../components/useWorkspace";
+import Card from "../../../components/ui/Card";
+import { useWorkspace } from "../../../components/useWorkspace";
 
 const num = (v: string | number) => Number(v).toLocaleString("en-US");
 

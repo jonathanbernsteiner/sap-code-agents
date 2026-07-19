@@ -4,23 +4,24 @@
  * computed dependency diagram (Mermaid text — computed, never LLM-written).
  */
 import { NextRequest } from "next/server";
+import { requireUser, resolveWorkspaceForCompany } from "../../../lib/auth/server";
 import { query } from "../../../lib/db/client";
 import { diagramForObject } from "../../../lib/diagram";
+import { ensureSummary } from "../../../lib/ingest/pipeline";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
   const workspace = req.nextUrl.searchParams.get("workspace");
   const name = (req.nextUrl.searchParams.get("name") ?? "").toUpperCase();
   if (!workspace || !name) return Response.json({ error: "workspace and name required" }, { status: 400 });
 
-  const ws = await query<{ id: string; simulated_usage: boolean }>(
-    `select id, simulated_usage from workspaces where name = $1`,
-    [workspace]
-  );
-  if (ws.length === 0) return Response.json({ error: "workspace not found" }, { status: 404 });
-  const wsId = ws[0].id;
+  const ws = await resolveWorkspaceForCompany(workspace, auth.companyId);
+  if (!ws) return Response.json({ error: "workspace not found" }, { status: 404 });
+  const wsId = ws.id;
 
   const objects = await query<{ id: string; [k: string]: unknown }>(
     `select id, name, object_type, category, files, parse_status, parse_errors,
@@ -33,15 +34,29 @@ export async function GET(req: NextRequest) {
   if (objects.length === 0) return Response.json({ error: "object not found" }, { status: 404 });
   const obj = objects[0];
 
+  // B2 — lazy summaries: objects beyond the ingestion-time cap get their
+  // summary generated (and stored + traced) on first access.
+  if (!obj.summary) {
+    const generated = await ensureSummary(wsId, obj.id);
+    if (generated) {
+      obj.summary = generated;
+      obj.summary_model = (
+        await query<{ summary_model: string }>(`select summary_model from objects where id = $1`, [obj.id])
+      )[0]?.summary_model;
+    }
+  }
+
   const [usage] = await query(
     `select call_count_24m, last_executed, simulated from usage_stats where workspace_id = $1 and object_id = $2`,
     [wsId, obj.id]
   );
   const findings = await query(
     `select f.tier, f.title, f.detail, f.evidence_file, f.evidence_line, f.evidence,
-            f.validator, f.validator_passed, r.sap_note, r.source_url
+            f.validator, f.validator_passed,
+            case when r.source_status = 'verified' then r.sap_note else null end as sap_note,
+            case when r.source_status = 'verified' then r.source_url else null end as source_url
      from findings f left join incompatibility_rules r on r.id = f.rule_id
-     where f.workspace_id = $1 and f.object_id = $2
+     where f.workspace_id = $1 and f.object_id = $2 and not f.suppressed
      order by f.tier, f.title`,
     [wsId, obj.id]
   );
@@ -50,7 +65,7 @@ export async function GET(req: NextRequest) {
   return Response.json({
     object: obj,
     usage: usage ?? null,
-    simulated_usage: ws[0].simulated_usage,
+    simulated_usage: ws.simulated_usage,
     findings,
     mermaid,
   });

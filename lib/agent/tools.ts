@@ -62,10 +62,21 @@ export const TOOL_DEFINITIONS: Anthropic.Tool[] = [
 
 const SOURCE_LIMIT = 28_000;
 
-export async function resolveWorkspace(name: string): Promise<{ id: string; simulated_usage: boolean } | null> {
+/**
+ * Resolve a workspace by name. When companyId is given (all API paths),
+ * visibility is company-scoped: own workspaces plus global examples.
+ * Without it (trusted scripts: seeder, benchmark, report job) the lookup is
+ * unrestricted.
+ */
+export async function resolveWorkspace(
+  name: string,
+  companyId?: string
+): Promise<{ id: string; simulated_usage: boolean } | null> {
   const rows = await query<{ id: string; simulated_usage: boolean }>(
-    `select id, simulated_usage from workspaces where name = $1`,
-    [name]
+    companyId
+      ? `select id, simulated_usage from workspaces where name = $1 and (kind = 'example' or company_id = $2)`
+      : `select id, simulated_usage from workspaces where name = $1`,
+    companyId ? [name, companyId] : [name]
   );
   return rows[0] ?? null;
 }

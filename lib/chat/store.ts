@@ -12,6 +12,8 @@ export const CONTEXT_MESSAGE_CAP = 20;
 export interface ChatSession {
   id: string;
   workspace_id: string;
+  company_id: string;
+  created_by: string | null;
   title: string;
   context_note: string | null;
   context_note_covers: number;
@@ -36,18 +38,42 @@ export interface ChatMessageRow {
   created_at: string;
 }
 
-export async function listSessions(workspaceId: string) {
-  return query<{ id: string; title: string; created_at: string; updated_at: string }>(
-    `select id, title, created_at, updated_at
-     from chat_sessions where workspace_id = $1
-     order by updated_at desc`,
-    [workspaceId]
+/**
+ * Chat history (Change Order 03): the caller's own sessions by default;
+ * scope "company" additionally returns colleagues' sessions (read-only in
+ * the UI), each labeled with its creator's display name.
+ */
+export async function listSessions(
+  workspaceId: string,
+  companyId: string,
+  userId: string,
+  scope: "mine" | "company" = "mine"
+) {
+  return query<{
+    id: string;
+    title: string;
+    created_at: string;
+    updated_at: string;
+    is_mine: boolean;
+    creator_name: string;
+  }>(
+    `select s.id, s.title, s.created_at, s.updated_at,
+            (s.created_by = $3) as is_mine,
+            coalesce(nullif(p.display_name, ''), split_part(u.email, '@', 1), 'former member') as creator_name
+     from chat_sessions s
+     left join profiles p on p.user_id = s.created_by
+     left join auth.users u on u.id = s.created_by
+     where s.workspace_id = $1 and s.company_id = $2
+       ${scope === "mine" ? "and s.created_by = $3" : ""}
+     order by s.updated_at desc`,
+    [workspaceId, companyId, userId]
   );
 }
 
 export async function getSession(sessionId: string): Promise<ChatSession | undefined> {
   const rows = await query<ChatSession>(
-    `select id, workspace_id, title, context_note, context_note_covers, created_at, updated_at
+    `select id, workspace_id, company_id, created_by, title, context_note, context_note_covers,
+            created_at, updated_at
      from chat_sessions where id = $1`,
     [sessionId]
   );
@@ -62,20 +88,32 @@ export async function getMessages(sessionId: string): Promise<ChatMessageRow[]> 
   );
 }
 
-export async function createSession(workspaceId: string, title: string): Promise<ChatSession> {
+/**
+ * company_id is set explicitly (not left to the workspace trigger): chats on
+ * a globally readable example workspace still belong to the chatting user's
+ * company, never to the demo company that owns the example data.
+ */
+export async function createSession(
+  workspaceId: string,
+  companyId: string,
+  userId: string,
+  title: string
+): Promise<ChatSession> {
   const rows = await query<ChatSession>(
-    `insert into chat_sessions (workspace_id, title)
-     values ($1, $2)
-     returning id, workspace_id, title, context_note, context_note_covers, created_at, updated_at`,
-    [workspaceId, title]
+    `insert into chat_sessions (workspace_id, company_id, created_by, title)
+     values ($1, $2, $3, $4)
+     returning id, workspace_id, company_id, created_by, title, context_note, context_note_covers,
+               created_at, updated_at`,
+    [workspaceId, companyId, userId, title]
   );
   return rows[0];
 }
 
-export async function deleteSession(sessionId: string): Promise<boolean> {
+/** Only the creator may delete a session; colleagues' view is read-only. */
+export async function deleteSession(sessionId: string, userId: string): Promise<boolean> {
   const rows = await query<{ id: string }>(
-    `delete from chat_sessions where id = $1 returning id`,
-    [sessionId]
+    `delete from chat_sessions where id = $1 and created_by = $2 returning id`,
+    [sessionId, userId]
   );
   return rows.length > 0;
 }
@@ -105,7 +143,11 @@ export function fallbackTitle(firstMessage: string): string {
  * Auto-title from the first user message: one small traced Haiku call.
  * Falls back to the truncated message on any failure.
  */
-export async function generateTitle(workspaceId: string, firstMessage: string): Promise<string> {
+export async function generateTitle(
+  workspaceId: string,
+  companyId: string,
+  firstMessage: string
+): Promise<string> {
   const started = Date.now();
   try {
     const client = new Anthropic();
@@ -128,8 +170,8 @@ export async function generateTitle(workspaceId: string, firstMessage: string): 
       .trim();
     const title = raw && raw.split(" ").length <= 10 ? raw : fallbackTitle(firstMessage);
     await query(
-      `insert into traces (workspace_id, kind, model, input, output, input_tokens, output_tokens, duration_ms)
-       values ($1, 'chat_title', $2, $3, $4, $5, $6, $7)`,
+      `insert into traces (workspace_id, company_id, kind, model, input, output, input_tokens, output_tokens, duration_ms)
+       values ($1, $8, 'chat_title', $2, $3, $4, $5, $6, $7)`,
       [
         workspaceId,
         TITLE_MODEL,
@@ -138,6 +180,7 @@ export async function generateTitle(workspaceId: string, firstMessage: string): 
         res.usage.input_tokens,
         res.usage.output_tokens,
         Date.now() - started,
+        companyId,
       ]
     );
     return title;
@@ -191,8 +234,8 @@ export async function buildAgentContext(
         .join(" ")
         .trim() || "(earlier messages could not be summarized)";
     await query(
-      `insert into traces (workspace_id, kind, model, input, output, input_tokens, output_tokens, duration_ms)
-       values ($1, 'chat_context', $2, $3, $4, $5, $6, $7)`,
+      `insert into traces (workspace_id, company_id, kind, model, input, output, input_tokens, output_tokens, duration_ms)
+       values ($1, $8, 'chat_context', $2, $3, $4, $5, $6, $7)`,
       [
         session.workspace_id,
         TITLE_MODEL,
@@ -201,6 +244,7 @@ export async function buildAgentContext(
         res.usage.input_tokens,
         res.usage.output_tokens,
         Date.now() - started,
+        session.company_id,
       ]
     );
     await query(

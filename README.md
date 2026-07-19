@@ -40,14 +40,72 @@ npm run dev                    # http://localhost:3000
 
 Required env vars (see `.env.example`): `ANTHROPIC_API_KEY`, `DATABASE_URL`
 (Postgres, full DDL rights), plus the Supabase keys for hosted deployments.
-Never commit secrets. Verify with `npm test` (validators + seeder smoke test),
-`npm run parse-proof` (parser gate), and `npm run benchmark` (agent acceptance
-questions — needs seeded workspaces and an Anthropic key).
+Never commit secrets. Verify with `npm test` (validators + seeder smoke test +
+report-quality units), `npm run golden` (golden-report regression gate: runs
+the real report job on example-manufacturer and asserts the exact Tier-1 set,
+the hold-out at Tier 2, zero suppressed findings displayed, no duplicates and
+a complete metadata header — needs DB + Anthropic key), `npm run parse-proof`
+(parser gate), and `npm run benchmark` (agent acceptance questions).
 
-## Seeding a codebase
+## Authentication & multi-tenancy (Change Order 03)
 
-Any abapGit-style repository or local folder of `.abap` files can be ingested as a
-workspace:
+Every account belongs to exactly one **company**; all workspaces, chats,
+reports and traces are company-scoped. Example workspaces are globally
+readable (read-only, badged "example"); user-ingested workspaces are
+company-private. There is **no self-registration** — accounts exist only
+through invitations. Enforcement is two-layered: every API route checks
+company membership server-side, and Row Level Security is ON for every table
+(verified by `npm run test-tenancy`, which hits the API with two test users
+and queries Postgres through the anon key as each of them).
+
+### Operator: create a company
+
+```bash
+npm run create-company -- --name "ACME" --admin-email a@acme.com
+```
+
+Prints an admin invite link (and attempts to send it via Supabase's mailer).
+The invitee sets a password on the invite page and lands in the app; from
+there, **Company settings** (sidebar footer → avatar menu, admins only) lets
+them invite further members, revoke pending invitations, and remove members
+(removal revokes access but keeps past chats). Roles: `admin` (invite/remove
+members, delete workspaces), `member` (everything else).
+
+### Supabase dashboard settings (already applied via Management API)
+
+- Email auth **enabled**, self-signup **disabled** (`disable_signup: true`).
+- Site URL `https://sap-code-agents.vercel.app`; redirect allowlist covers
+  `/auth/callback`, `/invite/*`, `/reset-password` on production and
+  `http://localhost:3000`.
+- SMTP: not configured — Supabase's default mailer is heavily rate-limited,
+  so invite emails may not arrive; the invite flow therefore always surfaces
+  a **copyable invite link** in Company settings (and `create-company`
+  prints it). Configure SMTP in Supabase → Auth → SMTP for real email
+  delivery.
+- The service-role key stays server-side only (seeder, background jobs,
+  invitation acceptance); the browser only ever sees the anon key.
+
+Password flows use Supabase Auth built-ins: forgot-password (neutral
+confirmation, never reveals account existence), reset via emailed link, and
+change-password in Profile settings (requires the current password).
+
+## Ingesting a codebase
+
+Two entrypoints share one pipeline (`lib/ingest/pipeline.ts`):
+
+- **In-app** (Change Order 01, Goal B): Workspaces → "Connect a repository" →
+  paste a public HTTPS git URL. Ingestion runs as a chunked background job
+  (`ingestion_jobs` table; clone → parse → graph → summaries) with a live
+  progress screen; the clone uses isomorphic-git (no git binary needed on
+  serverless). Guardrails: public HTTPS URLs only (no credentials), max
+  3,000 ABAP files / 25 MB source (enforced before parsing), fewer than 5
+  parseable ABAP files fails with "no ABAP sources found", one concurrent
+  ingestion (further jobs queue), and a failed job persists nothing.
+  Summaries are generated at ingestion time only for the first 800 objects
+  by inbound-edge count; the rest are generated lazily on first access
+  (search falls back to name matching meanwhile). User-ingested workspaces
+  are badged with source URL + date and can be deleted (admin only).
+- **CLI**:
 
 ```bash
 npm run seed -- --workspace <name> --source <git-url-or-local-path>

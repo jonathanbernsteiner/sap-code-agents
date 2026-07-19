@@ -47,6 +47,83 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~16:45 — **Change Order 03 done locally** (auth + company-level
+  multi-tenancy; production deploy follows in the same session). Migration
+  `004_change_order_03.sql`: `companies`/`profiles`/`invitations`, direct
+  `company_id` on all 11 data tables (BEFORE INSERT triggers keep insert
+  paths compatible; backfill to demo company "Demo (operator)"),
+  `chat_sessions.created_by`, **RLS ON for all 17 tables** (example
+  workspaces: readable by every authenticated user, writable by none;
+  `schema_migrations` closed; profiles column-grant limits self-service to
+  `display_name`). Supabase SSR auth: middleware session gate (public:
+  login/forgot/reset/invite + `/auth/callback`; API 401s without cookie,
+  Bearer tokens validated per-route), `requireUser()` +
+  `resolveWorkspaceForCompany()` on every data route (defense in depth —
+  never RLS alone). UI: (auth) route group (login with generic errors,
+  forgot-password with neutral confirmation, reset-password, invite/[token]),
+  profile settings (display name via API, email/company read-only,
+  change-password with current-password re-auth), company settings (admins:
+  members, invite with copyable link + best-effort Supabase invite email,
+  revoke, remove-member keeping chats), sidebar-footer account menu, chat
+  history per-user with read-only "All company chats" toggle (creator
+  labels). Operator: `npm run create-company -- --name X --admin-email Y`.
+  Supabase config via Management API (verified 200): `disable_signup: true`,
+  prod site URL, redirect allowlist. **Gate evidence:** `npm test` 63/63 —
+  incl. `tests/tenancy.test.ts` 9/9, which spawns a real `next dev`, hits the
+  API as two companies' users (B: workspace list excludes A's private ws,
+  objects/chat-sessions 404; unauthenticated 401) AND queries Postgres via
+  anon key as both users (RLS: B sees zero A rows across
+  workspaces/objects/chat_sessions/chat_messages; example ws readable but
+  UPDATE affects 0 rows; invitation journey: accept → single-use token →
+  correct company/role → still no cross-company reads). `npm run golden`
+  10/10 (prior acceptance intact) · build green (isolated
+  `NEXT_DIST_DIR=.next-build` to dodge concurrent dev-server .next
+  corruption; also fixed duplicate-@abaplint/core-init via
+  `serverExternalPackages`) · lint clean · `migrate --status` 4 applied 0
+  pending.
+
+- 2026-07-19 ~17:00 — **Change Order 01 Goal A done, Goal B implemented (E2E in progress)**
+  (report quality systemic + in-app ingestion). Goal A — all systemic, none
+  hand-edited: A1 stricter evidence prompt + mechanical claim-token check
+  (`lib/report/claims.ts`, downgrades unsupported Tier-2 → Tier 3); A2
+  `suppression_rules` table (regex + coded-category rows; seeded WERKS-length
+  + non-MATNR-length classes), suppressed findings stored flagged, visible
+  only via `/report?debug=1`; A3 dedupe merges same object+line+rule-family
+  (MKPF+MSEG JOIN line → 1 finding, 2 tables); A4 shared data layer
+  `lib/report/data.ts` for API + MD/CSV exports (metadata header: workspace,
+  source, generated-at, run ID from new `report_runs`, objects analyzed,
+  parse rate, usage status; explicit retirement wording both branches; empty
+  sections omitted from exports; "(simulated)" markers), A5 product renamed
+  **Codeatlas** via `lib/config.ts` (grep-verified zero brand strings left);
+  A6 `source_status`/`verified_at` on rules — fresh web pass re-verified all
+  12 note-topic associations (12/12, incl. official Simplification List PDF),
+  note numbers render only for verified rules; A7 `npm run golden` runs the
+  REAL report job on example-manufacturer: 10/10 green (exact 9-row Tier-1
+  set incl. merged JOIN finding, hold-out ZCL_GM_MATNR_COMPAT at Tier 2 (4
+  findings), zero suppressed displayed, no dupes, metadata complete, every
+  Tier-2 passes the claim check). Reports regenerated on BOTH workspaces:
+  example-manufacturer 9 T1 / 9 T2 / 0 T3 / 0 suppressed (spot-check 9/9);
+  open-source-abap 0 T1 / 1 T2 (honest zero; LLM sweep 181/628). Unit tests
+  54/54. Goal B — `lib/ingest/` shared pipeline (CLI seeder refactored onto
+  it): isomorphic-git clone (works on serverless, 200 MB download cap +
+  timeout), caps enforced pre-parse (3,000 ABAP files / 25 MB / ≥5 parseable
+  else "no ABAP sources found"; failed job persists nothing), `ingestion_jobs`
+  lease-based chunked worker (clone→parse→graph in one invocation, summaries
+  in batches of 16, self-requeues via after(); polls double as stall
+  recovery), one concurrent job (FIFO), summaries capped at 800 by inbound
+  edges with lazy on-first-access generation (`ensureSummary` wired into
+  /api/object; search name-match fallback already inherent), workspace
+  suffixing on cross-company name collision, company-aware (integrates the
+  concurrent CO-03 auth work: requireUser on trigger/status routes,
+  service-role bearer for worker self-fetches through the session
+  middleware), admin-only DELETE /api/workspaces, Workspaces page (example
+  badge vs source-URL+date badge, stats rows, connect-a-repo input) +
+  live progress screen /ingest/[id]. abap2xlsx E2E: 162 files → 142 objects
+  → 640 edges, summary chunks advancing via self-requeue chain (E2E
+  completion + cap/non-ABAP negative tests + deploy recorded below when
+  done). Cap-test repo pushed: github.com/jonathanbernsteiner/codeatlas-cap-test
+  (3,001 ABAP files).
+
 - 2026-07-19 ~16:30 — **Change Order 02 done** (chat UX + persistent sessions).
   Migration 003 (chat_sessions/chat_messages, cascade deletes); /api/chat now
   session-aware (first message creates session; traced Haiku auto-title

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Card from "../../components/ui/Card";
-import Markdown, { stripMarkdown } from "../../components/Markdown";
-import MermaidDiagram from "../../components/MermaidDiagram";
-import WorkspacePicker from "../../components/WorkspacePicker";
-import { useWorkspace } from "../../components/useWorkspace";
+import Card from "../../../components/ui/Card";
+import Markdown, { stripMarkdown } from "../../../components/Markdown";
+import MermaidDiagram from "../../../components/MermaidDiagram";
+import WorkspacePicker from "../../../components/WorkspacePicker";
+import { useWorkspace } from "../../../components/useWorkspace";
 
 interface ObjectRow {
   name: string;

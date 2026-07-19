@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Copy, Wrench } from "lucide-react";
-import Markdown from "../../components/Markdown";
-import ChatSidebar, { type SessionInfo } from "../../components/chat/ChatSidebar";
-import { useWorkspace, type WorkspaceInfo } from "../../components/useWorkspace";
+import Markdown from "../../../components/Markdown";
+import ChatSidebar, { type SessionInfo } from "../../../components/chat/ChatSidebar";
+import { useWorkspace, type WorkspaceInfo } from "../../../components/useWorkspace";
 
 // ---------- message model ----------
 
@@ -157,6 +157,10 @@ export default function ChatPage() {
   const { workspaces, selected, setSelected, current } = useWorkspace();
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  // Colleagues' chats are read-only: the composer locks for sessions that
+  // aren't the current user's ("All company chats" view).
+  const [activeIsMine, setActiveIsMine] = useState(true);
+  const [scope, setScope] = useState<"mine" | "company">("mine");
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -169,11 +173,11 @@ export default function ChatPage() {
     window.history.replaceState(null, "", url);
   };
 
-  const loadSessions = useCallback((workspace: string) => {
+  const loadSessions = useCallback((workspace: string, listScope: "mine" | "company") => {
     // Guard against a slow response for a previously selected workspace
     // overwriting the current one's history.
     const seq = ++sessionsFetchSeq.current;
-    fetch(`/api/chat/sessions?workspace=${encodeURIComponent(workspace)}`)
+    fetch(`/api/chat/sessions?workspace=${encodeURIComponent(workspace)}&scope=${listScope}`)
       .then((r) => r.json())
       .then((d) => {
         if (seq === sessionsFetchSeq.current) setSessions(d.sessions ?? []);
@@ -190,6 +194,7 @@ export default function ChatPage() {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const d = await res.json();
         setActiveSessionId(id);
+        setActiveIsMine(d.session?.is_mine !== false);
         setSessionUrl(id);
         setMessages(
           (d.messages ?? []).map(
@@ -222,14 +227,15 @@ export default function ChatPage() {
     if (id) void openSession(id);
   }, [openSession]);
 
-  // Workspace change → its history; drop an active session from another workspace.
+  // Workspace or scope change → reload the matching history.
   useEffect(() => {
     if (!selected) return;
-    loadSessions(selected);
-  }, [selected, loadSessions]);
+    loadSessions(selected, scope);
+  }, [selected, scope, loadSessions]);
 
   const newChat = () => {
     setActiveSessionId(null);
+    setActiveIsMine(true);
     setSessionUrl(null);
     setMessages([]);
   };
@@ -354,6 +360,8 @@ export default function ChatPage() {
         onSelectWorkspace={switchWorkspace}
         sessions={sessions}
         activeSessionId={activeSessionId}
+        scope={scope}
+        onScopeChange={setScope}
         onNewChat={newChat}
         onOpenSession={openSession}
         onDeleteSession={deleteSession}
@@ -434,8 +442,26 @@ export default function ChatPage() {
           </div>
         </div>
 
-        {/* Composer — fixed at the bottom of the centered column */}
+        {/* Composer — fixed at the bottom of the centered column.
+            Read-only for colleagues' sessions (company chats view). */}
         <div style={{ maxWidth: 760, width: "100%", margin: "0 auto", padding: "8px 24px 20px" }}>
+          {!activeIsMine && (
+            <div
+              style={{
+                fontSize: 12,
+                color: "#6E6660",
+                backgroundColor: "#F3EFEA",
+                border: "1px solid #E8E2DB",
+                borderRadius: 10,
+                padding: "8px 12px",
+                marginBottom: 8,
+                textAlign: "center",
+              }}
+            >
+              A colleague&apos;s conversation — read-only. Start your own chat to continue the
+              topic.
+            </div>
+          )}
           <div
             style={{
               display: "flex",
@@ -451,8 +477,14 @@ export default function ChatPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && send()}
-              placeholder={busy ? "Working…" : "Ask about this workspace's ABAP code…"}
-              disabled={busy}
+              placeholder={
+                !activeIsMine
+                  ? "Read-only — this is a colleague's conversation"
+                  : busy
+                    ? "Working…"
+                    : "Ask about this workspace's ABAP code…"
+              }
+              disabled={busy || !activeIsMine}
               style={{
                 flex: 1,
                 fontSize: 14,
@@ -466,7 +498,7 @@ export default function ChatPage() {
             />
             <button
               onClick={() => send()}
-              disabled={busy || !input.trim()}
+              disabled={busy || !input.trim() || !activeIsMine}
               style={{
                 fontSize: 14,
                 fontWeight: 600,

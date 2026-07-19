@@ -8,10 +8,12 @@ import {
   MessageSquare,
   Boxes,
   FileText,
+  FolderGit2,
   Settings,
   type LucideIcon,
 } from "lucide-react";
 import { navItems, type NavItem } from "../../lib/navigation";
+import AccountMenu from "./AccountMenu";
 
 // Map the string names in lib/navigation.ts to real lucide icons.
 // Add an icon here whenever you add one to the nav list.
@@ -20,6 +22,7 @@ const iconMap: Record<string, LucideIcon> = {
   MessageSquare,
   Boxes,
   FileText,
+  FolderGit2,
   Settings,
 };
 
@@ -110,6 +113,9 @@ export default function Sidebar() {
       <nav className="flex-1 flex flex-col items-center" style={{ paddingTop: 4 }}>
         {navItems.map(renderItem)}
       </nav>
+
+      {/* Footer — account (profile, company settings, logout) */}
+      <AccountMenu />
     </aside>
   );
 }

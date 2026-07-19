@@ -10,8 +10,9 @@ export interface NavItem {
 
 export const navItems: NavItem[] = [
   { key: "overview", label: "Overview", path: "/overview", icon: "LayoutDashboard" },
+  { key: "workspaces", label: "Workspaces", path: "/workspaces", icon: "FolderGit2" },
   { key: "chat", label: "Chat", path: "/chat", icon: "MessageSquare" },
   { key: "objects", label: "Objects", path: "/objects", icon: "Boxes" },
   { key: "report", label: "Migration Report", path: "/report", icon: "FileText" },
-  { key: "settings", label: "Settings", path: "/settings", icon: "Settings" },
+  // Settings lives in the sidebar-footer account menu (Change Order 03).
 ];
