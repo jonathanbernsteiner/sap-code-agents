@@ -8,12 +8,14 @@
 import PDFDocument from "pdfkit";
 import { PRODUCT_NAME } from "../config";
 import {
+  DISPOSITION_LABELS,
   gradeDistributionLine,
   retirementStatement,
   type ReportData,
   type ReportFindingRow,
 } from "./data";
 import { categoryLabel, methodologyParagraphs } from "./render";
+import { computeQuadrants, QUADRANT_LABELS } from "./prioritization";
 
 const INK = "#1B1817";
 const MUTED = "#6E6660";
@@ -163,6 +165,10 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
     // ---- executive summary ----
     h2(doc, "Executive summary");
     para(doc, data.executive_summary ?? "No report run yet — the executive summary is generated when a run finishes.");
+    if (data.recommended_actions) {
+      doc.moveDown(0.4);
+      doc.font("Helvetica-Bold").fontSize(9.5).fillColor(INK).text(data.recommended_actions, MARGIN, doc.y, { width: pageWidth(doc) });
+    }
 
     // ---- run snapshot ----
     h2(doc, "Run snapshot");
@@ -193,7 +199,54 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
           `Retirement candidates${snap.usage.simulated ? " (simulated usage)" : ""}`,
           snap.retirement_candidates === null ? "n/a — no usage data" : String(snap.retirement_candidates),
         ],
+        ...(data.findings_in_retirement && data.findings_in_retirement.tier1 + data.findings_in_retirement.tier2 > 0
+          ? ([[
+              "Findings in retirement candidates",
+              `${data.findings_in_retirement.tier1} Tier-1 · ${data.findings_in_retirement.tier2} Tier-2 — leave scope if retired instead of fixed`,
+            ]] as [string, string][])
+          : []),
       ]);
+    }
+
+    // ---- CO-09: object inventory & disposition ----
+    if (data.inventory.length > 0) {
+      h2(doc, "Object inventory & disposition");
+      para(
+        doc,
+        "One row per object. The disposition is deterministic: retirement candidates are retired regardless of grade (dead code is deleted, not fixed); otherwise grade D → Redesign, C → Adapt, B → Expert review, A → Keep.",
+        { color: MUTED, size: 8.5 }
+      );
+      doc.moveDown(0.5);
+      simpleTable(
+        doc,
+        ["Object", "Type", "Grade", "T1", "T2", "Calls (24m)", "Refs", "Disposition"],
+        [150, 36, 34, 24, 24, 66, 30, 135],
+        data.inventory.map((r) => [
+          r.name,
+          r.object_type,
+          r.grade ?? "—",
+          String(r.tier1_n),
+          String(r.tier2_n),
+          r.call_count_24m === null ? "—" : `${r.call_count_24m}${r.usage_simulated ? " (sim.)" : ""}`,
+          String(r.inbound_refs),
+          r.disposition ? DISPOSITION_LABELS[r.disposition] ?? r.disposition : "ungraded",
+        ])
+      );
+    }
+
+    // ---- CO-09: prioritization quadrant ----
+    if (data.inventory.length > 0 && data.run) {
+      h2(doc, `Prioritization (usage × risk)${data.simulated_usage ? " — usage is SIMULATED" : ""}`);
+      const q = computeQuadrants(data.inventory);
+      for (const { key, label, hint } of QUADRANT_LABELS) {
+        if (q[key].length === 0) continue;
+        ensureRoom(doc, 26);
+        doc.font("Helvetica-Bold").fontSize(9).fillColor(INK).text(`${label} `, { continued: true });
+        doc.font("Helvetica").fontSize(8.5).fillColor(MUTED).text(`(${hint})`);
+        doc.font("Courier").fontSize(8).fillColor(INK).text(q[key].join(", "), MARGIN + 14, doc.y, { width: pageWidth(doc) - 14 });
+        doc.x = MARGIN;
+        doc.moveDown(0.4);
+      }
     }
 
     // ---- retirement candidates ----

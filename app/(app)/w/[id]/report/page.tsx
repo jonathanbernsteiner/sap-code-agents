@@ -17,6 +17,7 @@ import GradeBar from "../../../../../components/ui/GradeBar";
 import PipelineStages, { type StageView } from "../../../../../components/PipelineStages";
 import { buildRepoFileUrl, isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../../lib/source-links";
 import { methodologyParagraphs } from "../../../../../lib/report/methodology";
+import { computeQuadrants, QUADRANT_LABELS } from "../../../../../lib/report/prioritization";
 
 interface Finding {
   object_name: string;
@@ -106,8 +107,34 @@ interface ReportData {
   };
   findings: Finding[];
   retirement: { name: string; object_type: string; call_count_24m: string; last_executed: string | null; simulated: boolean }[];
+  inventory: InventoryRow[];
+  findings_in_retirement: { tier1: number; tier2: number } | null;
+  recommended_actions: string | null;
   suppressed?: Finding[];
 }
+
+interface InventoryRow {
+  name: string;
+  object_type: string;
+  category: string | null;
+  process_areas: string[] | null;
+  grade: string | null;
+  disposition: string | null;
+  is_retirement_candidate: boolean;
+  tier1_n: number;
+  tier2_n: number;
+  call_count_24m: string | null;
+  usage_simulated: boolean | null;
+  inbound_refs: number;
+}
+
+const DISPOSITION_STYLES: Record<string, { label: string; color: string; backgroundColor: string }> = {
+  retire: { label: "Retire", color: "#CC420B", backgroundColor: "#FCEDE4" },
+  redesign: { label: "Redesign", color: "#CC420B", backgroundColor: "#FCEDE4" },
+  adapt: { label: "Adapt", color: "#6E6660", backgroundColor: "#F0EDE8" },
+  review: { label: "Expert review", color: "#6E6660", backgroundColor: "#F0EDE8" },
+  keep: { label: "Keep", color: "#A49C95", backgroundColor: "#FAF8F5" },
+};
 
 const ACTIVE_STAGES = ["queued", "analyzing", "validating", "rendering"];
 
@@ -293,9 +320,15 @@ export default function ReportTab() {
               <p style={{ fontSize: 14, color: "#1B1817", lineHeight: 1.6, margin: 0 }}>
                 {data.executive_summary}
               </p>
+              {data.recommended_actions && (
+                <p style={{ fontSize: 13.5, fontWeight: 600, color: "#1B1817", lineHeight: 1.6, marginTop: 10, marginBottom: 0 }}>
+                  {data.recommended_actions}
+                </p>
+              )}
               <p style={{ fontSize: 11, color: "#A49C95", marginTop: 10, marginBottom: 0 }}>
                 Generated prose (traced LLM call) — every number is injected from SQL and checked against
                 the run snapshot; a summary that invents numbers is rejected and replaced deterministically.
+                The recommended next steps line is a deterministic template over the disposition counts.
               </p>
             </Card>
           )}
@@ -383,6 +416,110 @@ export default function ReportTab() {
                     ))}
                   </div>
                 </div>
+              </div>
+            </Card>
+          )}
+
+          {/* CO-09 — object inventory & disposition: the working table */}
+          {data.run && data.inventory.length > 0 && (
+            <Card>
+              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Object inventory &amp; disposition</h3>
+              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
+                One row per object — the table to work from. The disposition is deterministic: retirement
+                candidates are retired regardless of grade (dead code is deleted, not fixed); otherwise
+                grade D → Redesign, C → Adapt, B → Expert review, A → Keep.
+                {data.findings_in_retirement && data.findings_in_retirement.tier1 + data.findings_in_retirement.tier2 > 0 && (
+                  <>
+                    {" "}
+                    <span style={{ color: "#CC420B", fontWeight: 600 }}>
+                      {data.findings_in_retirement.tier1} Tier-1 and {data.findings_in_retirement.tier2} Tier-2 findings sit in
+                      retirement candidates — they leave the scope by deletion, not by fixing.
+                    </span>
+                  </>
+                )}
+              </p>
+              <DataTable
+                rows={data.inventory}
+                rowKey={(r) => r.name}
+                columns={[
+                  {
+                    header: "Object",
+                    render: (r) => (
+                      <span style={{ fontFamily: "JetBrains Mono, monospace", fontWeight: 600 }}>
+                        <ObjectLink name={r.name} wsPath={wsPath} />
+                      </span>
+                    ),
+                  },
+                  { header: "Type", render: (r) => r.object_type, nowrap: true },
+                  { header: "Grade", render: (r) => r.grade ?? "—", nowrap: true },
+                  { header: "Tier 1", render: (r) => String(r.tier1_n), nowrap: true },
+                  { header: "Tier 2", render: (r) => String(r.tier2_n), nowrap: true },
+                  {
+                    header: "Calls (24m)",
+                    render: (r) =>
+                      r.call_count_24m === null ? "—" : `${Number(r.call_count_24m).toLocaleString("en-US")}${r.usage_simulated ? " (sim.)" : ""}`,
+                    nowrap: true,
+                  },
+                  { header: "Inbound refs", render: (r) => String(r.inbound_refs), nowrap: true },
+                  {
+                    header: "Disposition",
+                    render: (r) => {
+                      const s = r.disposition ? DISPOSITION_STYLES[r.disposition] : null;
+                      return s ? (
+                        <span style={{ fontSize: 11, fontWeight: 600, color: s.color, backgroundColor: s.backgroundColor, borderRadius: 6, padding: "2px 8px", whiteSpace: "nowrap" }}>
+                          {s.label}
+                        </span>
+                      ) : (
+                        <span style={{ color: "#A49C95" }}>ungraded</span>
+                      );
+                    },
+                    nowrap: true,
+                  },
+                ]}
+              />
+            </Card>
+          )}
+
+          {/* CO-09 — prioritization quadrant */}
+          {data.run && data.inventory.length > 0 && (
+            <Card>
+              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
+                Prioritization (usage × risk)
+                {data.simulated_usage && (
+                  <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "2px 8px" }}>
+                    SIMULATED USAGE DATA
+                  </span>
+                )}
+              </h3>
+              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
+                The classic scoping quadrant: grade C/D = machine-verified breakage; usage from execution
+                statistics. Top-left is Monday morning&apos;s worklist.
+              </p>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                {(() => {
+                  const q = computeQuadrants(data.inventory);
+                  return QUADRANT_LABELS.filter(({ key }) => q[key].length > 0).map(({ key, label, hint }) => (
+                    <div
+                      key={key}
+                      style={{
+                        border: `1px solid ${key === "fixFirst" ? "#F04E0D" : "#E8E2DB"}`,
+                        backgroundColor: key === "fixFirst" ? "#FCEDE4" : "#FFFFFF",
+                        borderRadius: 8,
+                        padding: "10px 12px",
+                      }}
+                    >
+                      <div style={{ fontSize: 12.5, fontWeight: 600, color: key === "fixFirst" ? "#CC420B" : "#1B1817" }}>{label}</div>
+                      <div style={{ fontSize: 11, color: "#A49C95", marginBottom: 6 }}>{hint}</div>
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                        {q[key].map((name) => (
+                          <span key={name} style={{ fontSize: 11.5, fontFamily: "JetBrains Mono, monospace" }}>
+                            <ObjectLink name={name} wsPath={wsPath} />
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ));
+                })()}
               </div>
             </Card>
           )}

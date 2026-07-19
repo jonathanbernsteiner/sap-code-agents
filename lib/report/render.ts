@@ -12,11 +12,13 @@
 import { PRODUCT_NAME } from "../config";
 import { isRepoUrl } from "../source-links";
 import {
+  DISPOSITION_LABELS,
   gradeDistributionLine,
   retirementStatement,
   type ReportData,
   type ReportFindingRow,
 } from "./data";
+import { computeQuadrants, QUADRANT_LABELS } from "./prioritization";
 
 const CATEGORY_LABELS: Record<string, string> = {
   abap: "ABAP programs & classes",
@@ -187,7 +189,46 @@ Frozen when this run finished — every number computed by SQL, Tier 3 never cou
 | Risk grades | ${gradeDistributionLine(data)} |
 | Usage data coverage | ${usage} |
 | Object categories | ${categories} |
-| Retirement candidates${snap.usage.simulated ? " (simulated usage)" : ""} | ${retirement} |`;
+| Retirement candidates${snap.usage.simulated ? " (simulated usage)" : ""} | ${retirement} |${
+    data.findings_in_retirement && data.findings_in_retirement.tier1 + data.findings_in_retirement.tier2 > 0
+      ? `\n| Findings in retirement candidates | ${data.findings_in_retirement.tier1} Tier-1 · ${data.findings_in_retirement.tier2} Tier-2 — leave scope if retired instead of fixed |`
+      : ""
+  }`;
+}
+
+/** CO-09 — the consultant's working table: one row per object. */
+function inventorySection(data: ReportData): string | null {
+  if (data.inventory.length === 0) return null;
+  const sim = data.simulated_usage ? " (simulated)" : "";
+  const rows = data.inventory
+    .map((r) => {
+      const usage =
+        r.call_count_24m === null ? "—" : `${r.call_count_24m}${r.usage_simulated ? " (sim.)" : ""}`;
+      const disposition = r.disposition ? DISPOSITION_LABELS[r.disposition] ?? r.disposition : "ungraded";
+      return `| ${r.name} | ${r.object_type} | ${(r.process_areas ?? []).join("; ") || "—"} | ${r.grade ?? "—"} | ${r.tier1_n} | ${r.tier2_n} | ${usage} | ${r.inbound_refs} | ${disposition} |`;
+    })
+    .join("\n");
+  return (
+    `## Object inventory & disposition\n\n` +
+    `One row per object. The disposition is deterministic: retirement candidates are retired regardless of grade (dead code is deleted, not fixed); otherwise grade D → Redesign, C → Adapt, B → Expert review, A → Keep. Usage${sim} and reference counts are the prioritization inputs.\n\n` +
+    `| Object | Type | Process areas | Grade | Tier 1 | Tier 2 | Calls (24m) | Inbound refs | Disposition |\n` +
+    `| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n` +
+    rows
+  );
+}
+
+/** CO-09 — usage × risk quadrant. */
+function prioritizationSection(data: ReportData): string | null {
+  if (data.inventory.length === 0 || !data.run) return null;
+  const q = computeQuadrants(data.inventory);
+  const body = QUADRANT_LABELS.filter(({ key }) => q[key].length > 0)
+    .map(({ key, label, hint }) => `| ${label} | ${hint} | ${q[key].join(", ")} |`)
+    .join("\n");
+  return (
+    `## Prioritization (usage × risk)\n\n` +
+    `The classic scoping quadrant${data.simulated_usage ? " — usage is SIMULATED" : ""}: grade C/D = machine-verified breakage, usage from execution statistics.\n\n` +
+    `| Quadrant | Reading | Objects |\n| --- | --- | --- |\n${body}`
+  );
 }
 
 function retirementSection(data: ReportData): string {
@@ -214,8 +255,10 @@ export function renderMarkdown(data: ReportData): string {
     `## Executive summary\n\n${
       data.executive_summary ??
       "No report run yet — the executive summary is generated when a run finishes."
-    }`,
+    }${data.recommended_actions ? `\n\n**${data.recommended_actions}**` : ""}`,
     runSnapshotSection(data),
+    inventorySection(data),
+    prioritizationSection(data),
     retirementSection(data),
     tier1Section(byTier(1)),
     tier2Section(byTier(2)),

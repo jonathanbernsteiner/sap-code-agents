@@ -68,6 +68,59 @@ export interface RetirementRow {
   simulated: boolean;
 }
 
+/** CO-09 — one row per object: the consultant's working table. */
+export interface InventoryRow {
+  name: string;
+  object_type: string;
+  category: string | null;
+  process_areas: string[] | null;
+  grade: string | null;
+  disposition: string | null;
+  is_retirement_candidate: boolean;
+  tier1_n: number;
+  tier2_n: number;
+  call_count_24m: string | null;
+  usage_simulated: boolean | null;
+  inbound_refs: number;
+}
+
+export const DISPOSITION_ORDER = ["retire", "redesign", "adapt", "review", "keep"] as const;
+
+export const DISPOSITION_LABELS: Record<string, string> = {
+  retire: "Retire",
+  redesign: "Redesign",
+  adapt: "Adapt",
+  review: "Expert review",
+  keep: "Keep",
+};
+
+/**
+ * CO-09 — deterministic closing recommendation, built purely from the
+ * disposition counts and the findings-in-retirement numbers. Rendered as its
+ * own line after the executive summary; never merged into the guarded prose.
+ */
+export function buildRecommendedActions(
+  inventory: InventoryRow[],
+  netOfRetirement: { tier1: number; tier2: number } | null
+): string | null {
+  const counts = new Map<string, number>();
+  for (const row of inventory) {
+    if (row.disposition) counts.set(row.disposition, (counts.get(row.disposition) ?? 0) + 1);
+  }
+  if (counts.size === 0) return null;
+  const parts: string[] = [];
+  for (const d of DISPOSITION_ORDER) {
+    const n = counts.get(d) ?? 0;
+    if (n === 0) continue;
+    let part = `${DISPOSITION_LABELS[d].toLowerCase()} ${n} object${n === 1 ? "" : "s"}`;
+    if (d === "retire" && netOfRetirement && netOfRetirement.tier1 + netOfRetirement.tier2 > 0) {
+      part += ` (removing ${netOfRetirement.tier1} Tier-1 and ${netOfRetirement.tier2} Tier-2 findings from scope)`;
+    }
+    parts.push(part);
+  }
+  return `Recommended next steps: ${parts.join("; ")}; re-run the report after cleanup.`;
+}
+
 export interface ReportData {
   workspace: string;
   source: string;
@@ -96,6 +149,13 @@ export interface ReportData {
   };
   findings: ReportFindingRow[];
   retirement: RetirementRow[];
+  /** CO-09 — one row per object with grade, findings, usage, disposition */
+  inventory: InventoryRow[];
+  /** CO-09 — Tier-1/2 findings sitting in retire-disposition objects: the
+   *  scope that disappears by deleting instead of fixing */
+  findings_in_retirement: { tier1: number; tier2: number } | null;
+  /** CO-09 — deterministic closing recommendation (null before the first run) */
+  recommended_actions: string | null;
   /** only present when requested (debug view) */
   suppressed?: ReportFindingRow[];
 }
@@ -186,6 +246,38 @@ export async function getReportData(
     [ws.id]
   );
 
+  // CO-09 — object inventory with disposition (pure SQL over the views)
+  const inventory = await query<InventoryRow>(
+    `select o.name, o.object_type, o.category,
+            (select array_agg(pa.process_area order by pa.process_area)
+             from object_process_areas pa where pa.object_id = o.id) as process_areas,
+            d.grade, d.disposition, coalesce(d.is_retirement_candidate, false) as is_retirement_candidate,
+            (select count(*) from findings f where f.object_id = o.id and f.tier = 1 and not f.suppressed)::int as tier1_n,
+            (select count(*) from findings f where f.object_id = o.id and f.tier = 2 and not f.suppressed)::int as tier2_n,
+            u.call_count_24m, u.simulated as usage_simulated,
+            (select count(*) from call_edges e
+             where e.workspace_id = $1 and e.callee_id = o.id and e.caller_id <> o.id)::int as inbound_refs
+     from objects o
+     left join object_dispositions d on d.object_id = o.id
+     left join usage_stats u on u.object_id = o.id
+     where o.workspace_id = $1
+     order by case d.disposition
+                when 'retire' then 0 when 'redesign' then 1 when 'adapt' then 2
+                when 'review' then 3 when 'keep' then 4 else 5 end,
+              o.name`,
+    [ws.id]
+  );
+
+  const [net] = await query<{ tier1: string; tier2: string }>(
+    `select
+       count(*) filter (where f.tier = 1)::int as tier1,
+       count(*) filter (where f.tier = 2)::int as tier2
+     from findings f
+     join object_dispositions d on d.object_id = f.object_id
+     where f.workspace_id = $1 and not f.suppressed and d.disposition = 'retire'`,
+    [ws.id]
+  );
+
   // Frozen per-run values; for pre-restructure runs without them, recompute
   // with the same SQL / deterministic template (findings only exist for the
   // latest run, so the recomputation states exactly what that run found).
@@ -231,6 +323,9 @@ export async function getReportData(
     },
     findings,
     retirement,
+    inventory,
+    findings_in_retirement: run ? { tier1: Number(net.tier1), tier2: Number(net.tier2) } : null,
+    recommended_actions: run ? buildRecommendedActions(inventory, { tier1: Number(net.tier1), tier2: Number(net.tier2) }) : null,
   };
 
   if (opts.includeSuppressed) {

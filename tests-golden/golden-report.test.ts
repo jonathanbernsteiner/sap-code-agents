@@ -272,15 +272,44 @@ describe("golden report — example-manufacturer", () => {
     expect(tiers).toEqual([...tiers].sort((a, b) => a - b));
   });
 
+  // ---- CO-09: dispositions, quadrant, recommendation ----
+
+  it("dispositions are deterministic; retirement wins over grade", () => {
+    const byName = new Map(data.inventory.map((r) => [r.name, r]));
+    // grade D object that is also a retirement candidate → retire, not redesign
+    const mb01 = byName.get("ZGM_LEGACY_MB01_BATCH")!;
+    expect(mb01.grade).toBe("D");
+    expect(mb01.is_retirement_candidate).toBe(true);
+    expect(mb01.disposition).toBe("retire");
+    expect(byName.get("ZGM_LEGACY_UPLOAD")!.disposition).toBe("retire");
+    expect(byName.get(HOLD_OUT)!.disposition).toBe("review");
+    // every graded object has a disposition; inventory covers all objects
+    expect(data.inventory).toHaveLength(data.headline.total_objects);
+    for (const r of data.inventory) {
+      if (r.grade !== null) expect(r.disposition, r.name).not.toBeNull();
+    }
+  });
+
+  it("findings-in-retirement matches the pinned Tier-1 set; recommendation is deterministic", () => {
+    // the two pinned MB01_BATCH Tier-1 findings sit in a retire-disposition object
+    expect(data.findings_in_retirement!.tier1).toBe(2);
+    expect(data.findings_in_retirement!.tier2).toBeGreaterThanOrEqual(1);
+    expect(data.recommended_actions).toMatch(/^Recommended next steps: retire 2 objects/);
+    expect(data.recommended_actions).toContain("re-run the report after cleanup");
+  });
+
   it("markdown export follows the restructured section order", () => {
     const md = renderMarkdown(data);
     const order = [
       "## Report metadata",
       "## Executive summary",
       "## Run snapshot",
+      "## Object inventory & disposition",
+      "## Prioritization (usage × risk)",
       "## Retirement candidates",
       "## Tier 1 — machine-verified",
       "## Tier 2 — evidence-linked",
+      "## Methodology & data provenance",
     ];
     const positions = order.map((h) => md.indexOf(h));
     for (const [i, pos] of positions.entries()) {
