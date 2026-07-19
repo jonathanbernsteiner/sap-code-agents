@@ -155,4 +155,4 @@ the system would change.
 | 3 | Per-rule deterministic validators + unit tests | done |
 | 4 | Agent loop, chat UI, benchmark | done |
 | 5 | Migration report job + export | done |
-| 6 | Hold-out fixture, polish, deploy | pending |
+| 6 | Hold-out fixture, polish, deploy | done |

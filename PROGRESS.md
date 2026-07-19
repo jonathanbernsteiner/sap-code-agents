@@ -1,5 +1,23 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## CLOSING SUMMARY (2026-07-19)
+
+All 6 phases **done**; every gate passed with evidence below. Built overnight:
+abaplint ingestion (750 files, 100% parse) → Postgres graph (objects/edges/
+accesses with evidence lines) → traced Haiku auto-docs → 12 web-verified
+S/4HANA rules + deterministic validators (37 tests) → Sonnet tool-use agent
+(4 tools, streamed) + warm-minimal UI (search, settings, chat, objects,
+report) → tiered migration report with MD/CSV export → hold-out proof that
+Tier-2 classification generalizes beyond the frozen rules.
+
+Final acceptance sweep: `migrate --status` 0 pending · tests 37/37 · build
+green · lint clean · benchmark 9/9 · production https://sap-code-agents.vercel.app
+live (pages 200, SQL APIs live, chat streams tool-grounded answers). Hard
+rules audited: numbers SQL-only, tiers enforced (Tier 3 never in headlines),
+simulated usage labeled on every surface, diagrams computed, unresolved names
+marked, no secrets committed. Open blockers: none.
+
+
 Statuses: `pending` → `in_progress` → `done` (only with gate evidence).
 Update this file and the README status table after every phase, then commit + push.
 
@@ -10,11 +28,13 @@ Update this file and the README status table after every phase, then commit + pu
 | 3 | Per-rule validators + unit tests | done | `npm test`: 37/37 green (2 files) — per-rule positive + near-miss negative for all 12 Tier-1-eligible rules, statement-splitter tests (multi-line/comments/literals), fixture seeder smoke test incl. MB01 validator trip + deterministic usage.csv checks |
 | 4 | Agent loop, chat UI, benchmark | done | `npm run build` green (11 routes). `npm run benchmark`: 9/9 passed through the real agent (claude-sonnet-5, 4 tools, ≤10 calls — observed 1–7 per question). Manual curl against dev server (:3100) streamed NDJSON: tool_use read_object → grounded answer citing file + tables, MKPF compat-view note relayed. UI: Overview/Chat/Objects/Report pages from design-guidance scaffold; diagrams computed by lib/diagram (edges→Mermaid), never LLM-written |
 | 5 | Migration report job + export | done | `npm run report`: example-manufacturer 10 Tier-1 (validator spot-check 10/10 re-confirmed on cited evidence) + 11 Tier-2 + 0 Tier-3; open-source-abap 0 Tier-1 (honest: abapGit touches no simplification-item tables) + 2 Tier-2 (verbatim-located quotes: WWWDATA_IMPORT, BANK_OBJ_WORKL_RELEASE_LOCKS), LLM sweep 181/628 prefiltered objects, all LLM calls traced. Headline numbers verified identical between direct SQL and /api/report for both workspaces. Retirement list pure SQL. Exports: /api/report/export md+csv both tested via curl |
-| 6 | Hold-out fixture, polish, deploy | in_progress | Done: rules/validators frozen (commit 6d58c7f) BEFORE hold-out; hold-out ZCL_GM_MATNR_COMPAT authored (semantic 18-char MATNR assumption, matches no frozen rule — deterministic pass on re-seeded B still exactly 10 Tier-1, hold-out not among them = not Tier 1 ✓); README TODOs filled; lint clean; deployed to production https://sap-code-agents.vercel.app (Vercel Authentication disabled for public access; DATABASE_URL switched to Supabase IPv4 pooler after ENOTFOUND on direct host) — /overview 200, /api/workspaces + /api/report + md/csv export live against prod DB. BLOCKED on API credits: hold-out Tier-2 classification (report LLM pass), B summaries re-seed, prod chat smoke test, final benchmark — see Blockers |
+| 6 | Hold-out fixture, polish, deploy | done | Done: rules/validators frozen (commit 6d58c7f) BEFORE hold-out; hold-out ZCL_GM_MATNR_COMPAT authored (semantic 18-char MATNR assumption, matches no frozen rule — deterministic pass on re-seeded B still exactly 10 Tier-1, hold-out not among them = not Tier 1 ✓); README TODOs filled; lint clean; deployed to production https://sap-code-agents.vercel.app (Vercel Authentication disabled for public access; DATABASE_URL switched to Supabase IPv4 pooler after ENOTFOUND on direct host) — /overview 200, /api/workspaces + /api/report + md/csv export live against prod DB. After credits restored: B re-seeded (13/13 summaries + traces), report re-run (10 Tier-1 spot-check 10/10, 13 Tier-2), **hold-out ZCL_GM_MATNR_COMPAT classified Tier 2** (4 evidence-located findings incl. `TYPES ty_matnr_legacy TYPE c LENGTH 18` @ :8 and `lv_work+0(18)` truncation @ :42; 0 Tier-1; no rule/validator changed — freeze held), benchmark 9/9, prod chat streamed a tool-grounded answer via https://sap-code-agents.vercel.app/api/chat |
 
 ## Blockers
 
-- **Anthropic API credit balance exhausted** (hit 2026-07-19 ~02:20 during the
+(none)
+
+- ~~RESOLVED 2026-07-19 ~03:3x: **Anthropic API credit balance exhausted**~~ (hit 2026-07-19 ~02:20 during the
   Phase 6 re-seed/report of example-manufacturer; error: "Your credit balance
   is too low to access the Anthropic API"). Tried: direct retry (same 400),
   verified no alternate key in `.env.local`, confirmed via minimal curl.
