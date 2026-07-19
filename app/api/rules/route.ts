@@ -2,8 +2,7 @@
  * Rule catalog data: GET /api/rules (CO-07).
  * All seeded S/4HANA incompatibility rules with their source layer (SAP Note,
  * verbatim Simplification List excerpt + page link, effort band, detection
- * spec) plus finding counts scoped to what this company may see: its own
- * workspaces and the global example workspaces. Counts never cross tenants.
+ * spec).
  */
 import { NextRequest } from "next/server";
 import { requireUser } from "../../../lib/auth/server";
@@ -23,20 +22,9 @@ export async function GET(req: NextRequest) {
             case when r.source_status = 'verified' then r.simplification_item else null end as simplification_item,
             case when r.source_status = 'verified' then r.source_url else null end as source_url,
             r.source_status,
-            r.source_excerpt, r.excerpt_source_url,
-            coalesce(f.n, 0)::int as findings_count,
-            coalesce(f.n_example, 0)::int as findings_count_example
+            r.source_excerpt, r.excerpt_source_url
      from incompatibility_rules r
-     left join lateral (
-       select count(*) as n,
-              count(*) filter (where w.kind = 'example') as n_example
-       from findings x
-       join workspaces w on w.id = x.workspace_id
-       where x.rule_id = r.id and not x.suppressed
-         and (w.kind = 'example' or w.company_id = $1)
-     ) f on true
-     order by r.severity desc, r.id`,
-    [auth.companyId]
+     order by r.severity desc, r.id`
   );
 
   return Response.json({ rules });

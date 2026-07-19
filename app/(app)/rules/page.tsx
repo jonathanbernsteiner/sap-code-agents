@@ -4,8 +4,7 @@
  * S/4HANA rule catalog (CO-07) — the inspectable knowledge base. One block
  * per seeded rule: what changes in S/4HANA, the deterministic detection
  * spec, severity + effort band, and the primary source quoted verbatim from
- * the public Simplification List with a page-anchored link. Read-only;
- * findings counts are company-scoped (own systems + examples) server-side.
+ * the public Simplification List with a page-anchored link. Read-only.
  *
  * Layout mirrors Settings / the workspace area: 240px second-level rail on
  * the left (search + one entry per rule, scrollspy-highlighted), content
@@ -32,8 +31,6 @@ interface CatalogRule {
   source_status: string;
   source_excerpt: string | null;
   excerpt_source_url: string | null;
-  findings_count: number;
-  findings_count_example: number;
 }
 
 const SIMPL_LIST_URL =
@@ -372,10 +369,6 @@ export default function RuleCatalogPage() {
                           further reading ↗
                         </a>
                       )}
-                      <span style={{ marginLeft: "auto", color: "#A49C95" }}>
-                        {r.findings_count} finding{r.findings_count === 1 ? "" : "s"} across your systems
-                        {r.findings_count > 0 && r.findings_count === r.findings_count_example ? " (examples)" : ""}
-                      </span>
                     </div>
                   </div>
                 </Card>
