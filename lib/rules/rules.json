@@ -1,5 +1,5 @@
 {
-  "note": "S/4HANA incompatibility rules. Every rule cites a real SAP Note / simplification item. source_status/verified_at record the explicit web-verification pass (A6, Change Order 01): note-number-to-topic associations re-checked 2026-07-19 against SAP's Simplification List PDF, note copies and SAP Community sources (12/12 verified; see PROGRESS.md). Reports render note numbers only for verified rules. Detection is fully deterministic (Tier-1-eligible). CO-07: source_excerpt fields quote the public Simplification List for SAP S/4HANA 2023 FPS3 (help.sap.com, no login) verbatim, with excerpt_source_url page anchors; remediation_effort/effort_rationale are deterministic seeded effort bands; verified_release records the documentation set checked against.",
+  "note": "S/4HANA incompatibility rules. Every rule cites a real SAP Note / simplification item. source_status/verified_at record the explicit web-verification pass (A6, Change Order 01): note-number-to-topic associations re-checked 2026-07-19 against SAP's Simplification List PDF, note copies and SAP Community sources (12/12 verified; see PROGRESS.md). Reports render note numbers only for verified rules. Detection is fully deterministic (Tier-1-eligible). CO-07: source_excerpt fields quote the public Simplification List for SAP S/4HANA 2023 FPS3 (help.sap.com, no login) verbatim, with excerpt_source_url page anchors; remediation_effort/effort_rationale are deterministic seeded effort bands; verified_release records the documentation set checked against. Source-link policy (2026-07-20): the canonical citation per rule is the SAP Note (me.sap.com) plus the Simplification List page anchor (excerpt_source_url); source_url is optional further reading and is kept only for SAP-authored public pages (community.sap.com blog-posts-by-sap, help.sap.com, userapps.support.sap.com KBAs) — third-party sites, member blogs and community Q&A threads are excluded.",
   "rules": [
     {
       "id": "konv-prcd-elements",
@@ -70,7 +70,6 @@
       "description": "The FI open/cleared-item index tables (BSIS/BSAS/BSID/BSAD/BSIK/BSAK) and G/L totals tables (GLT0, FAGLFLEXT/FAGLFLEXA) are no longer updated in S/4HANA; they are replaced by compatibility views over the Universal Journal ACDOCA. Reads still work via the views but are redundant and slower, and any direct write to these tables breaks; SAP's own custom-code checks (Notes 2270333/2431747) flag all such accesses.",
       "sap_note": "2270333",
       "simplification_item": "S4TWL - Data Model Changes in FIN",
-      "source_url": "https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-members/all-you-need-to-know-about-universal-journal-acdoca-sap-s-4-hana-2020/ba-p/13545279",
       "detection": {
         "type": "table_access",
         "tables": [
@@ -192,7 +191,6 @@
       "description": "The SD status tables VBUK and VBUP are eliminated in S/4HANA; status fields moved into the document tables themselves (VBAK/VBAP, LIKP/LIPS, VBRK) and VBUK/VBUP are no longer filled for new documents. SELECTs on them silently return no data for documents created in S/4HANA, and writes are meaningless, so all access must be redirected.",
       "sap_note": "2267306",
       "simplification_item": "S4TWL - Data Model Changes in SD",
-      "source_url": "https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-members/changes-in-sales-distribution-sd-in-sap-s-4hana-w-r-t-ecc/ba-p/13431424",
       "detection": {
         "type": "table_access",
         "tables": [
@@ -224,7 +222,6 @@
       "description": "Classic SD rebate processing is replaced by Settlement Management (condition contracts) in S/4HANA, and the rebate index table VBOX is no longer built or used because business volume is read in real time from billing documents. Custom code reading or maintaining VBOX (e.g. rebuilding the rebate index) is dead code and must be reworked against condition contract settlement. (SAP Note 2226380 is the simplification item's custom-code note; the item note itself is 2267377.)",
       "sap_note": "2226380",
       "simplification_item": "S4TWL - SD Rebate Processing replaced by Settlement Management",
-      "source_url": "https://blogs.sap.com/2020/05/16/simplifications-in-rebate-processing-with-condition-contract-in-s-4hana/",
       "detection": {
         "type": "table_access",
         "tables": [
@@ -280,7 +277,6 @@
       "description": "In S/4HANA the CO actuals tables COEP (line items) and COSS/COSP (totals) are replaced by compatibility views of the same name that aggregate the Universal Journal ACDOCA on the fly; the physical tables are no longer updated for actuals. Reads still work through the views but with different performance, and direct writes to these tables break; SAP's S/4HANA custom-code checks flag such accesses.",
       "sap_note": "2270404",
       "simplification_item": "S4TWL - Technical Changes in Controlling",
-      "source_url": "https://community.sap.com/t5/enterprise-resource-planning-blog-posts-by-members/all-you-need-to-know-about-universal-journal-acdoca-sap-s-4-hana-2020/ba-p/13545279",
       "detection": {
         "type": "table_access",
         "tables": [
@@ -313,7 +309,6 @@
       "description": "With mandatory new Asset Accounting in S/4HANA, actual values move to ACDOCA (statistical values to FAAT_DOC_IT, planned values to FAAT_PLAN_VALUES) and the classic tables ANEK, ANEP, ANEA, ANLC and ANLP are no longer updated; SELECTs are auto-diverted to FAAV_* compatibility views. Reads therefore still work (more slowly for totals in ANLC/ANLP), but any direct write to these tables breaks.",
       "sap_note": "2270387",
       "simplification_item": "S4TWL - Data Structure Changes in Asset Accounting",
-      "source_url": "https://mps4hana.com/2020/01/01/10-1-s4twl-aa-compatibility-view-2270387/",
       "detection": {
         "type": "table_access",
         "tables": [
@@ -348,7 +343,6 @@
       "description": "The unreleased classic posting function module MB_CREATE_GOODS_MOVEMENT must not be used in S/4HANA: per SAP Note 2210569 customer coding has to be switched to BAPI_GOODSMVT_CREATE, because the old module relies on the legacy lock concept that conflicts with the enhanced MIGO/BAPI locking (1610+). Direct calls in custom code risk incorrect locking and are flagged by SAP's checks.",
       "sap_note": "2210569",
       "simplification_item": "S4TWL - Availability of Transactions in MM-IM",
-      "source_url": "https://community.sap.com/t5/product-lifecycle-management-q-a/function-module-mb-create-goods-movement-cannot-be-executed/qaq-p/11961015",
       "detection": {
         "type": "function_call",
         "functions": [
@@ -372,7 +366,6 @@
       "description": "The classic Foreign Trade components (SD-FT, MM-FT) are not available in S/4HANA \u2014 SAP GTS or S/4HANA International Trade is the successor \u2014 and the foreign trade document tables EIKP and EIPO are no longer populated (Intrastat data is determined directly from master data and Customizing). Custom code reading or writing EIKP/EIPO gets no data for S/4HANA documents and must be redesigned.",
       "sap_note": "2267310",
       "simplification_item": "S4TWL - Foreign Trade",
-      "source_url": "https://community.sap.com/t5/enterprise-resource-planning-q-a/sap-foreign-trade-not-supported-in-s-4-hana/qaq-p/574477",
       "detection": {
         "type": "table_access",
         "tables": [

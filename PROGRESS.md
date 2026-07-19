@@ -1,5 +1,21 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## 2026-07-20 — source-link quality pass (canonical SAP documentation only)
+
+Primary citation per rule is now uniformly **two links**: SAP Note
+(`me.sap.com/notes/<n>`) + Simplification List PDF page anchor
+(`excerpt_source_url`). Tertiary `source_url` kept only where SAP-authored
+(4× community.sap.com blog-posts-by-sap, 1× userapps KBA), demoted to a muted
+"further reading" link on /rules and in Tier-1 report groups (screen/MD/PDF).
+Deleted from seed data: mps4hana.com (asset-accounting-acdoca), both community
+Q&A threads (mm-im-classic-goods-movement-fm, foreign-trade-eikp-eipo), the
+duplicated generic ACDOCA member blog (co-totals-acdoca) and the member blogs
+on fi-index-aggregate-acdoca / vbuk-vbup-status-tables / sd-rebates-vbox.
+SAP Note numbers in report tables now always link to me.sap.com (previously
+only when a source_url existed). Detection logic, validators and excerpts
+untouched — metadata + rendering only. Rules reseeded (12/12). Gates: unit
+75/75 · lint clean · tsc clean · golden green.
+
 ## OVERNIGHT RUN CO-07/08/09 (2026-07-19 → 07-20) — consultant-grade report restructure
 
 All six work packages **done**, none skipped. Commits b4db707 → 7288ce4 on main.

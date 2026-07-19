@@ -100,9 +100,7 @@ function tier1Section(rows: ReportFindingRow[]): string | null {
     .map(([ruleId, list]) => {
       const first = list[0];
       const note = first.sap_note
-        ? first.source_url
-          ? ` — SAP Note ${first.sap_note} (${first.source_url}), verified`
-          : ` — SAP Note ${first.sap_note}`
+        ? ` — SAP Note ${first.sap_note} (https://me.sap.com/notes/${first.sap_note}), verified`
         : "";
       const header = `### ${first.rule_title ?? ruleId}${note} · ${list.length} finding${list.length === 1 ? "" : "s"}`;
       const simplItem = first.simplification_item
@@ -113,11 +111,13 @@ function tier1Section(rows: ReportFindingRow[]): string | null {
       const sourceQuote = first.source_excerpt
         ? `> Source (Simplification List, verbatim${first.excerpt_source_url ? `, ${first.excerpt_source_url}` : ""}):\n> "${first.source_excerpt}"\n\n`
         : "";
+      // Tertiary link: SAP-authored public page only, kept as muted further reading
+      const furtherReading = first.source_url ? `Further reading: ${first.source_url}\n\n` : "";
       const effort = first.remediation_effort
         ? `Remediation effort (seeded band): ${first.remediation_effort}${first.effort_rationale ? ` — ${first.effort_rationale}` : ""}\n\n`
         : "";
       const replacement = first.replacement ? `Replacement: ${first.replacement}\n\n` : "";
-      return `${header}\n\n${simplItem}${explanation}${sourceQuote}${replacement}${effort}${list.map(instanceLine).join("")}`;
+      return `${header}\n\n${simplItem}${explanation}${sourceQuote}${replacement}${effort}${furtherReading}${list.map(instanceLine).join("")}`;
     })
     .join("\n");
   return (

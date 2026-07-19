@@ -290,7 +290,7 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
       for (const [ruleId, list] of groups) {
         const first = list[0];
         const noteLine = [
-          first.sap_note ? `SAP Note ${first.sap_note}${first.source_url ? ` (${first.source_url}), verified` : ""}` : null,
+          first.sap_note ? `SAP Note ${first.sap_note} (https://me.sap.com/notes/${first.sap_note}), verified` : null,
           first.simplification_item ?? null,
         ]
           .filter(Boolean)
@@ -321,6 +321,10 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
             size: 8.5,
             color: MUTED,
           });
+        }
+        if (first.source_url) {
+          doc.moveDown(0.15);
+          para(doc, `Further reading: ${first.source_url}`, { size: 7.5, color: FAINT });
         }
         doc.moveDown(0.4);
         for (const f of list) {

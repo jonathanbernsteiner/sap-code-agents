@@ -369,7 +369,7 @@ export default function RuleCatalogPage() {
                       )}
                       {r.source_url && (
                         <a href={r.source_url} target="_blank" rel="noreferrer" style={{ color: "#6E6660", textDecoration: "none", borderBottom: "1px dotted #A49C95" }}>
-                          public documentation ↗
+                          further reading ↗
                         </a>
                       )}
                       <span style={{ marginLeft: "auto", color: "#A49C95" }}>
@@ -382,14 +382,6 @@ export default function RuleCatalogPage() {
               </div>
             );
           })}
-
-          {rules && (
-            <p style={{ fontSize: 12, color: "#A49C95", lineHeight: 1.6 }}>
-              SAP Notes open on me.sap.com (S-user login required — that is expected); the Simplification
-              List links are public. At a customer deployment, the licensed Simplification Item Catalog or
-              an ATC export can be ingested the same way — as seeded rule data.
-            </p>
-          )}
         </div>
       </div>
     </div>

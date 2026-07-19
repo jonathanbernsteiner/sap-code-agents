@@ -815,13 +815,17 @@ function Tier1Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPat
               {first.sap_note && (
                 <>
                   {" · "}
-                  {first.source_url ? (
-                    <a href={first.source_url} target="_blank" rel="noreferrer" style={{ color: "#CC420B", fontWeight: 600 }}>
-                      SAP Note {first.sap_note}
-                    </a>
-                  ) : (
-                    <span style={{ color: "#6E6660", fontWeight: 400 }}>SAP Note {first.sap_note}</span>
-                  )}
+                  <a href={`https://me.sap.com/notes/${first.sap_note}`} target="_blank" rel="noreferrer" style={{ color: "#CC420B", fontWeight: 600 }}>
+                    SAP Note {first.sap_note}
+                  </a>
+                </>
+              )}
+              {first.source_url && (
+                <>
+                  {" · "}
+                  <a href={first.source_url} target="_blank" rel="noreferrer" style={{ fontSize: 12, fontWeight: 400, color: "#6E6660", textDecoration: "none", borderBottom: "1px dotted #A49C95" }}>
+                    further reading
+                  </a>
                 </>
               )}
               {" · "}
@@ -950,13 +954,9 @@ function Tier2Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPat
                     header: "SAP Note",
                     render: (f) =>
                       f.sap_note ? (
-                        f.source_url ? (
-                          <a href={f.source_url} target="_blank" rel="noreferrer" style={{ color: "#CC420B", fontWeight: 600, textDecoration: "none" }}>
-                            {f.sap_note}
-                          </a>
-                        ) : (
-                          f.sap_note
-                        )
+                        <a href={`https://me.sap.com/notes/${f.sap_note}`} target="_blank" rel="noreferrer" style={{ color: "#CC420B", fontWeight: 600, textDecoration: "none" }}>
+                          {f.sap_note}
+                        </a>
                       ) : (
                         "—"
                       ),
@@ -1082,13 +1082,9 @@ function FindingsRegister({ findings, wsPath, fileUrl }: { findings: Finding[]; 
             header: "SAP Note",
             render: (f) =>
               f.sap_note ? (
-                f.source_url ? (
-                  <a href={f.source_url} target="_blank" rel="noreferrer" style={{ color: "#CC420B", fontWeight: 600, textDecoration: "none" }}>
-                    {f.sap_note}
-                  </a>
-                ) : (
-                  f.sap_note
-                )
+                <a href={`https://me.sap.com/notes/${f.sap_note}`} target="_blank" rel="noreferrer" style={{ color: "#CC420B", fontWeight: 600, textDecoration: "none" }}>
+                  {f.sap_note}
+                </a>
               ) : (
                 "—"
               ),
