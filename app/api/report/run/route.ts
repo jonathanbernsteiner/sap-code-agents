@@ -7,7 +7,7 @@
  * GET ?workspace= for the latest run's stage + counters — all SQL/job
  * counters, never LLM output.
  *
- * Example workspaces are read-only demo data (403) — their reports are
+ * Example workspaces are read-only reference data (403) — their reports are
  * refreshed by the operator via `npm run report`, matching the CO-03 policy.
  */
 import { NextRequest, after } from "next/server";

@@ -116,7 +116,7 @@ reproducible by running the SQL directly.
 2. Author the hold-out fixture: a *semantic* S/4HANA incompatibility no seeded regex
    matches. Re-seed Workspace B. Confirm the pipeline classifies it Tier 2 (not
    Tier 1, not missed) **without adding any new rule for it**.
-3. Polish: README setup walkthrough (fill the TODOs), lint clean.
+3. Polish: README setup guide (fill the TODOs), lint clean.
 4. Deploy: `vercel deploy --prod` (or the vercel:deploy skill). Smoke-test the
    production URL: page loads, a chat question returns a real streamed answer.
 **Gate:** hold-out classified Tier 2; production URL live and answering; README

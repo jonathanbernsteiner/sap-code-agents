@@ -132,13 +132,13 @@ async function main() {
 
   // replace workspace atomically-enough: cascade delete, then insert fresh.
   // Post-Change-Order-03 schemas require an owning company (operator seeds
-  // belong to the demo company); pre-CO-03 schemas have no such column.
+  // belong to the operator company); pre-CO-03 schemas have no such column.
   await query(`delete from workspaces where name = $1`, [workspace]);
   const [hasCompanies] = await query<{ ok: boolean }>(
     `select exists (select 1 from information_schema.columns
                     where table_name = 'workspaces' and column_name = 'company_id') as ok`
   );
-  const companyName = arg("company") ?? "Demo (operator)";
+  const companyName = arg("company") ?? "Operator (examples)";
   // record the canonical upstream URL for the cached abapGit clone so the UI
   // can show repo-level provenance (file deep links stay ingested-only)
   const recordedSource = source === "abapgit-cache" ? "https://github.com/abapGit/abapGit" : source;

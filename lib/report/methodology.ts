@@ -16,7 +16,7 @@ export function methodologyParagraphs(data: {
   const usage = !data.has_usage_data
     ? "This system has no usage statistics, so retirement analysis and usage columns are shown as unavailable rather than estimated."
     : data.simulated_usage
-      ? "Usage statistics in this system are SIMULATED (deterministically generated demo data) and labeled as such everywhere they appear. In a production engagement they come from the system's own execution statistics (SCMON/UPL, ST03N) through the extraction adapter."
+      ? "Usage statistics in this system are SIMULATED (synthetic usage data, deterministic model) and labeled as such everywhere they appear. In a production engagement they come from the system's own execution statistics (SCMON/UPL, ST03N) through the extraction adapter."
       : "Usage statistics come from the system's recorded execution data.";
   return [
     {

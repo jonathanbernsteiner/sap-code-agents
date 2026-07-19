@@ -426,7 +426,7 @@ export default function ReportTab() {
             <Card>
               <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Object inventory &amp; disposition</h3>
               <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-                One row per object — the table to work from. The disposition is deterministic: retirement
+                One row per object. The disposition is deterministic: retirement
                 candidates are retired regardless of grade (dead code is deleted, not fixed); otherwise
                 grade D → Redesign, C → Adapt, B → Expert review, A → Keep.
                 {data.findings_in_retirement && data.findings_in_retirement.tier1 + data.findings_in_retirement.tier2 > 0 && (
@@ -493,8 +493,8 @@ export default function ReportTab() {
                 )}
               </h3>
               <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-                The classic scoping quadrant: grade C/D = machine-verified breakage; usage from execution
-                statistics. Top-left is Monday morning&apos;s worklist.
+                Usage × risk: grade C/D = at least one machine-verified finding; usage from execution
+                statistics.
               </p>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                 {(() => {

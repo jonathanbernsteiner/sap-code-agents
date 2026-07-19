@@ -114,7 +114,7 @@ function simpleTable(doc: Doc, headers: string[], widths: number[], rows: string
 
 function usageStatus(data: ReportData): string {
   if (!data.has_usage_data) return "none available";
-  return data.simulated_usage ? "present — SIMULATED (deterministically generated demo data)" : "present";
+  return data.simulated_usage ? "present — SIMULATED (synthetic usage data, deterministic model)" : "present";
 }
 
 export function renderPdf(data: ReportData): Promise<Buffer> {
@@ -143,7 +143,7 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
     );
     if (data.simulated_usage) {
       doc.moveDown(0.3);
-      para(doc, "Note: usage statistics in this system are SIMULATED (deterministically generated demo data).", {
+      para(doc, "Note: usage statistics in this system are SIMULATED (synthetic usage data, deterministic model).", {
         color: ACCENT,
         size: 8.5,
       });

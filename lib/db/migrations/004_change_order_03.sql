@@ -62,11 +62,11 @@ alter table traces          add column company_id uuid references companies(id) 
 alter table chat_sessions add column created_by uuid references auth.users(id) on delete set null;
 create index chat_sessions_company_user on chat_sessions (company_id, created_by, updated_at desc);
 
--- Existing (operator-seeded) workspaces belong to the designated demo
+-- Existing (operator-seeded) workspaces belong to the designated operator
 -- company; they stay globally readable through kind = 'example'.
-insert into companies (name) values ('Demo (operator)');
+insert into companies (name) values ('Operator (examples)');
 
-update workspaces set company_id = (select id from companies where name = 'Demo (operator)')
+update workspaces set company_id = (select id from companies where name = 'Operator (examples)')
   where company_id is null;
 
 update objects        t set company_id = w.company_id from workspaces w where t.workspace_id = w.id and t.company_id is null;
@@ -85,7 +85,7 @@ alter table workspaces alter column company_id set not null;
 -- Insert-path compatibility: any row inserted without an explicit company_id
 -- inherits it from its workspace (or, for chat messages, its session). App
 -- code may still set company_id explicitly (e.g. chat sessions on example
--- workspaces belong to the chatting user's company, not the demo company).
+-- workspaces belong to the chatting user's company, not the operator company).
 create or replace function public.fill_company_from_workspace() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin

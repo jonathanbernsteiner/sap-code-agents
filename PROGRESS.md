@@ -53,7 +53,7 @@ Per-WP status:
   retirement wins), "Object inventory & disposition" table +
   usage×risk quadrant + findings-in-retirement net numbers +
   deterministic "Recommended next steps" line in UI/MD/PDF. Flagship
-  demo fact now on screen: ZGM_LEGACY_MB01_BATCH is grade D **and**
+  headline fact now on screen: ZGM_LEGACY_MB01_BATCH is grade D **and**
   disposition Retire — 2 Tier-1 + 3 Tier-2 findings leave scope by
   deletion, not fixing.
 - **WP6 / export overhaul — done.** CSV is a clean triage worklist: single
@@ -88,16 +88,16 @@ Open items / known variance (updated 2026-07-20 after the follow-up run):
   explained, not hidden; Tiers 1–2 remain the stable, pinned sets.
 - Sticky Tier-2 sets can still legitimately GROW when a run discovers a
   genuinely new cause (it then persists); golden gate enforces no-loss /
-  no-rewording, not no-growth. Demo sentence: "findings can be added,
+  no-rewording, not no-growth. Product guarantee: "findings can be added,
   never lost or reworded."
 - **Deployed to production** 2026-07-20: push of main (b4db707…cb2a310)
   auto-triggered the Vercel build → Ready; click-path re-verified on
   https://sap-code-agents.vercel.app under the real account (rule catalog,
   report with recommendation/inventory/quadrant, exec summary 9 T1 / 8 T2).
-  Note: the report API cold-starts ~8s on first hit — warm it before
-  recording.
-- Smoke-test account and "Smoke Test Co" **deleted** from Supabase; demo
-  runs as Jonathan Bernsteiner / Demo Corp.
+  Note: the report API cold-starts ~8s on first hit — open the report
+  once to warm it before presenting.
+- Smoke-test account and "Smoke Test Co" **deleted** from Supabase; use
+  the primary operator account.
 - The `overview_to-be-deleted/` folder with the old exports/screenshots is
   untouched (user's material; older exports are now outdated).
 
@@ -391,7 +391,7 @@ Update this file and the README status table after every phase, then commit + pu
   persists failed_stage+error on failure (finished_at stays null). New
   POST/GET /api/report/run: web trigger pre-creates the run row, executes
   the unchanged runReport via after() (maxDuration 300), 403 on example
-  workspaces (read-only demo policy), 409 + stall-recovery on concurrent
+  workspaces (read-only example policy), 409 + stall-recovery on concurrent
   runs. Shared PipelineStages component (horizontal wrap cards, connector
   line, pending/pulse/check/fail chips, error under the failing stage)
   replaces the ingest checklist (5 stages w/ counter details + ready stats
@@ -468,7 +468,7 @@ Update this file and the README status table after every phase, then commit + pu
   multi-tenancy; production deploy follows in the same session). Migration
   `004_change_order_03.sql`: `companies`/`profiles`/`invitations`, direct
   `company_id` on all 11 data tables (BEFORE INSERT triggers keep insert
-  paths compatible; backfill to demo company "Demo (operator)"),
+  paths compatible; backfill to the operator company),
   `chat_sessions.created_by`, **RLS ON for all 17 tables** (example
   workspaces: readable by every authenticated user, writable by none;
   `schema_migrations` closed; profiles column-grant limits self-service to

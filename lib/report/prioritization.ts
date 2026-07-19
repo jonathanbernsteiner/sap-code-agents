@@ -46,9 +46,9 @@ export function computeQuadrants(rows: QuadrantInput[]): Quadrants {
 }
 
 export const QUADRANT_LABELS: { key: keyof Quadrants; label: string; hint: string }[] = [
-  { key: "fixFirst", label: "In use × breaks", hint: "fix first — running code with Tier-1 findings" },
-  { key: "retireInstead", label: "Unused × breaks", hint: "retire instead of fixing" },
-  { key: "inUseClean", label: "In use × clean/review", hint: "no Tier-1 work; confirm Tier-2 findings" },
-  { key: "unusedClean", label: "Unused × clean/review", hint: "retire opportunistically" },
+  { key: "fixFirst", label: "Fix first", hint: "in use, with machine-verified findings" },
+  { key: "retireInstead", label: "Retire", hint: "unused, with machine-verified findings" },
+  { key: "inUseClean", label: "Keep", hint: "in use, no Tier-1 findings; confirm Tier-2" },
+  { key: "unusedClean", label: "Schedule", hint: "unused, no Tier-1 findings — cleanup candidates" },
   { key: "noUsageData", label: "No usage data", hint: "non-executable objects or missing statistics" },
 ];

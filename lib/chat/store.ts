@@ -91,7 +91,7 @@ export async function getMessages(sessionId: string): Promise<ChatMessageRow[]> 
 /**
  * company_id is set explicitly (not left to the workspace trigger): chats on
  * a globally readable example workspace still belong to the chatting user's
- * company, never to the demo company that owns the example data.
+ * company, never to the operator company that owns the example data.
  */
 export async function createSession(
   workspaceId: string,

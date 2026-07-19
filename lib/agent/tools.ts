@@ -181,7 +181,7 @@ export async function executeTool(
         [workspaceId]
       );
       const label = ws?.simulated_usage
-        ? "SIMULATED DATA — usage statistics for this workspace are synthetic (deterministically generated for the demo) and must be labeled as simulated in any answer."
+        ? "SIMULATED DATA — usage statistics for this workspace are synthetic (deterministic model) and must be labeled as simulated in any answer."
         : undefined;
       const name = input.name ? String(input.name).trim().toUpperCase() : undefined;
       if (name) {

@@ -103,10 +103,19 @@ describe("golden report — example-manufacturer", () => {
 
   // ---- CO-08: deterministic Tier 2 ----
 
-  it("merges the hold-out's MATNR variants into one finding with all citations", () => {
+  it("merges the hold-out's MATNR-length variants into one finding with all citations", async () => {
+    // The 18-char root cause must be exactly ONE finding carrying all its
+    // citations. Further DISTINCT causes on the object are allowed — sticky
+    // sets may grow with genuinely new discoveries (different tokens,
+    // non-adjacent lines); the no-shared-root-cause test below guarantees
+    // they are never restatements of an existing cause.
+    const { supportedTokens } = await import("../lib/report/claims");
     const holdOut = data.findings.filter((f) => f.object_name === HOLD_OUT && f.tier === 2);
-    expect(holdOut).toHaveLength(1);
-    expect((holdOut[0].extra_evidence ?? []).length).toBeGreaterThanOrEqual(1);
+    const lengthCause = holdOut.filter((f) =>
+      (supportedTokens(f.title, f.evidence) ?? []).includes("18")
+    );
+    expect(lengthCause).toHaveLength(1);
+    expect((lengthCause[0].extra_evidence ?? []).length).toBeGreaterThanOrEqual(1);
   });
 
   it("no two displayed Tier-2 findings on one object share a root cause", async () => {
