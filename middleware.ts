@@ -57,9 +57,11 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  if (user && (path === "/login" || path === "/")) {
+  // "/" stays reachable when signed in — it is the smart landing page that
+  // resolves to the last-opened workspace client-side.
+  if (user && path === "/login") {
     const url = request.nextUrl.clone();
-    url.pathname = "/workspaces";
+    url.pathname = "/";
     url.search = "";
     return NextResponse.redirect(url);
   }

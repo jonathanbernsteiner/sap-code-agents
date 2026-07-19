@@ -1,16 +1,23 @@
 "use client";
 
 /**
- * Pre-restructure deep links (/overview, /objects?grade=…, /report) carry no
- * workspace in the URL — the selection lived in localStorage. Forward them to
- * the workspace-scoped tab routes (/w/<name>/<tab>), keeping the query string
- * so ?focus=/?grade=/?area= deep links stay alive. Without a stored (still
- * existing) workspace, fall back to the workspace list.
+ * Workspace-resolving redirect.
+ *
+ * With a `tab`: serves pre-restructure deep links (/overview, /objects?grade=…,
+ * /report) that carry no workspace in the URL — forwards to
+ * /w/<stored-workspace>/<tab>, keeping the query string so ?focus/?grade/?area
+ * stay alive.
+ *
+ * Without a `tab`: the smart landing ("/") — forwards to /w/<stored-workspace>,
+ * which resolves to that workspace's last-opened tab.
+ *
+ * The stored selection is validated against the live workspace list; without
+ * a (still existing) selection the workspace list is the destination.
  */
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-export default function LegacyWorkspaceRedirect({ tab }: { tab: "overview" | "objects" | "report" }) {
+export default function LegacyWorkspaceRedirect({ tab }: { tab?: "overview" | "objects" | "report" }) {
   const router = useRouter();
 
   useEffect(() => {
@@ -23,9 +30,12 @@ export default function LegacyWorkspaceRedirect({ tab }: { tab: "overview" | "ob
         if (cancelled) return;
         const list: { name: string }[] = d.workspaces ?? [];
         const target =
-          stored && list.some((w) => w.name === stored) ? stored : list[0]?.name;
-        if (target) router.replace(`/w/${encodeURIComponent(target)}/${tab}${search}`);
-        else router.replace("/workspaces");
+          stored && list.some((w) => w.name === stored) ? stored : tab ? list[0]?.name : undefined;
+        if (target) {
+          router.replace(`/w/${encodeURIComponent(target)}${tab ? `/${tab}${search}` : ""}`);
+        } else {
+          router.replace("/workspaces");
+        }
       })
       .catch(() => {
         if (!cancelled) router.replace("/workspaces");

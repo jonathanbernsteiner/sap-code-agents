@@ -32,6 +32,15 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name]);
 
+  // Remember the last-opened tab per workspace — /w/<name> (and the smart
+  // landing on "/") resolve back to it.
+  const activeTab = pathname?.split("/")[3];
+  useEffect(() => {
+    if (name && activeTab && TABS.some((t) => t.key === activeTab)) {
+      localStorage.setItem(`ws-tab:${name}`, activeTab);
+    }
+  }, [name, activeTab]);
+
   const loaded = workspaces.length > 0;
   const info = workspaces.find((w) => w.name === name) ?? (current?.name === name ? current : undefined);
   const notFound = loaded && !info;

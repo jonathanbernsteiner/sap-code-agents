@@ -69,7 +69,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       router.push("/login");
       return;
     }
-    router.push("/workspaces");
+    router.push("/");
     router.refresh();
   }
 

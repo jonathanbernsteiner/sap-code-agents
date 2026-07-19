@@ -16,6 +16,10 @@ export interface WorkspaceInfo {
   tier1_findings: string;
   tier2_findings: string;
   tier3_findings: string;
+  /** grade → object count from the latest finished run; null = no run yet */
+  grades: Record<string, number> | null;
+  /** null when the workspace has no usage data */
+  retirement_candidates: string | null;
   seeded_at: string;
 }
 

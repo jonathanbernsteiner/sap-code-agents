@@ -13,16 +13,19 @@ export const GRADE_ORDER = ["A", "B", "C", "D", "Ungraded"] as const;
 export default function GradeBar({
   grades,
   onClick,
+  compact,
 }: {
   grades: Record<string, number>;
   onClick?: (g: string) => void;
+  /** thin bar without the legend — for list rows (tooltips carry the counts) */
+  compact?: boolean;
 }) {
   const total = GRADE_ORDER.reduce((a, g) => a + (grades[g] ?? 0), 0);
   if (total === 0) return <p style={{ fontSize: 13, color: "#6E6660" }}>No objects.</p>;
   const interactive = !!onClick;
   return (
     <>
-      <div style={{ display: "flex", gap: 2, height: 28, borderRadius: 6, overflow: "hidden" }}>
+      <div style={{ display: "flex", gap: 2, height: compact ? 10 : 28, borderRadius: compact ? 5 : 6, overflow: "hidden" }}>
         {GRADE_ORDER.filter((g) => (grades[g] ?? 0) > 0).map((g) => (
           <button
             key={g}
@@ -40,6 +43,7 @@ export default function GradeBar({
           />
         ))}
       </div>
+      {compact ? null : (
       <div style={{ display: "flex", gap: 14, marginTop: 10, flexWrap: "wrap" }}>
         {GRADE_ORDER.map((g) => (
           <button
@@ -52,6 +56,7 @@ export default function GradeBar({
           </button>
         ))}
       </div>
+      )}
     </>
   );
 }

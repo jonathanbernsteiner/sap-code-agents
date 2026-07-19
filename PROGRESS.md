@@ -47,6 +47,25 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~20:15 — **Smoothness pass on the workspace flow** (user: "click
+  somewhere and directly see something"). (1) Workspace cards are mini
+  dashboards: whole card clickable (hover accent, → last-opened tab), stats
+  line carries deep links (objects → Objects tab, findings/retirement →
+  Report), plus a compact risk-grade bar (new `compact` prop on GradeBar,
+  segment click → Objects?grade=…; honest "not graded yet" without a run —
+  /api/workspaces now returns per-workspace `grades` jsonb +
+  `retirement_candidates`, null-aware). (2) Connect form moved off the list
+  to a dedicated `/workspaces/new` ("Connect a source") page — rare setup
+  action, structured to grow into more source types (SAP system connection
+  later); list page header has "＋ Connect repository". (3) Last-tab memory:
+  the /w layout records `ws-tab:<name>`; `/w/<name>` resolves to it.
+  (4) Smart landing: "/" (now reachable when signed in; middleware sends
+  authed /login → "/") forwards to the last-opened workspace's last tab,
+  falling back to /workspaces; login/invite/reset/auth-callback fallbacks
+  now "/". Gates: tsc clean · lint clean · tests 63/63 · build green ·
+  API smoke: grades/retirement per workspace correct for all three states
+  (no run / graded+retirement / graded-no-usage).
+
 - 2026-07-19 ~20:00 — **Product renamed "Codeatlas" → "SAP Code Agents"** (user
   decision, supersedes CO-01 A5's "SAP never leads" rule). `PRODUCT_NAME` in
   `lib/config.ts` flipped (drives tab title, auth wordmark, sidebar fallback,
