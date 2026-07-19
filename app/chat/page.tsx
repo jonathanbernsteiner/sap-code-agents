@@ -162,6 +162,7 @@ export default function ChatPage() {
   const [busy, setBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const deepLinkConsumed = useRef(false);
+  const sessionsFetchSeq = useRef(0);
 
   const setSessionUrl = (id: string | null) => {
     const url = id ? `/chat?session=${id}` : "/chat";
@@ -169,10 +170,17 @@ export default function ChatPage() {
   };
 
   const loadSessions = useCallback((workspace: string) => {
+    // Guard against a slow response for a previously selected workspace
+    // overwriting the current one's history.
+    const seq = ++sessionsFetchSeq.current;
     fetch(`/api/chat/sessions?workspace=${encodeURIComponent(workspace)}`)
       .then((r) => r.json())
-      .then((d) => setSessions(d.sessions ?? []))
-      .catch(() => setSessions([]));
+      .then((d) => {
+        if (seq === sessionsFetchSeq.current) setSessions(d.sessions ?? []);
+      })
+      .catch(() => {
+        if (seq === sessionsFetchSeq.current) setSessions([]);
+      });
   }, []);
 
   const openSession = useCallback(
