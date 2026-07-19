@@ -251,8 +251,8 @@ export default function ReportTab() {
           <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>No report run yet</h3>
           <p style={{ fontSize: 13, color: "#6E6660" }}>
             {data.kind === "example"
-              ? "Example workspaces are refreshed by the operator via `npm run report`."
-              : "Use “Run migration report” to analyze this workspace."}
+              ? "Example systems are refreshed by the operator via `npm run report`."
+              : "Use “Run migration report” to analyze this system."}
           </p>
         </Card>
       )}
@@ -361,7 +361,7 @@ export default function ReportTab() {
             </p>
             {!data.has_usage_data ? (
               <p style={{ fontSize: 13, color: "#6E6660" }}>
-                No usage data is available for this workspace — retirement analysis requires execution statistics.
+                No usage data is available for this system — retirement analysis requires execution statistics.
               </p>
             ) : data.retirement.length === 0 ? (
               <p style={{ fontSize: 13, color: "#6E6660" }}>Usage data present; no objects met the retirement criteria.</p>

@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
   if (!ws) return Response.json({ error: "workspace not found" }, { status: 404 });
   if (ws.kind === "example") {
     return Response.json(
-      { error: "example workspaces are read-only — their reports are refreshed by the operator" },
+      { error: "example systems are read-only — their reports are refreshed by the operator" },
       { status: 403 }
     );
   }

@@ -194,7 +194,7 @@ export default function TopBar() {
           >
             {hits.length === 0 && (
               <div style={{ padding: "10px 14px", fontSize: 13, color: "#A49C95" }}>
-                No objects match “{query.trim()}” in this workspace.
+                No objects match “{query.trim()}” in this system.
               </div>
             )}
             {hits.map((h, i) => (

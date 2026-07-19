@@ -76,7 +76,7 @@ export async function DELETE(req: NextRequest) {
   const auth = await requireUser(req);
   if (auth instanceof Response) return auth;
   if (auth.role !== "admin") {
-    return Response.json({ error: "only company admins can delete workspaces" }, { status: 403 });
+    return Response.json({ error: "only company admins can delete systems" }, { status: 403 });
   }
   const name = req.nextUrl.searchParams.get("name");
   if (!name) return Response.json({ error: "name required" }, { status: 400 });
@@ -85,7 +85,7 @@ export async function DELETE(req: NextRequest) {
     [name, auth.companyId]
   );
   if (rows.length === 0) {
-    return Response.json({ error: "workspace not found (or not deletable)" }, { status: 404 });
+    return Response.json({ error: "system not found (or not deletable)" }, { status: 404 });
   }
   await query(`delete from ingestion_jobs where workspace_id = $1 or (workspace_name = $2 and company_id = $3)`, [
     rows[0].id,

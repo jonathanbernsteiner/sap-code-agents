@@ -90,7 +90,7 @@ function buildStages(job: Job): StageView[] {
       `Generating documentation… ${job.summaries_done}/${num(job.summaries_planned)}`,
       job.summaries_planned != null ? `${job.summaries_done}/${num(job.summaries_planned)} summaries${lazyNote}` : null
     ),
-    stage("ready", "Ready", 5, "", job.status === "ready" ? "workspace available" : null),
+    stage("ready", "Ready", 5, "", job.status === "ready" ? "system available" : null),
   ];
 }
 

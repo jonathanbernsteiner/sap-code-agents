@@ -14,9 +14,9 @@ export default function WorkspacePicker({
 }) {
   return (
     <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, color: "#6E6660" }}>
-      Workspace
+      System
       <Select
-        ariaLabel="Workspace"
+        ariaLabel="System"
         value={selected}
         onChange={onChange}
         options={workspaces.map((w) => ({ value: w.name, label: w.name }))}

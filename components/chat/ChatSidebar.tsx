@@ -282,8 +282,8 @@ export default function ChatSidebar({
         {sessions.length === 0 && (
           <div style={{ fontSize: 12, color: "#A49C95", padding: "8px 2px" }}>
             {scope === "mine"
-              ? "No conversations of yours yet in this workspace."
-              : "No company conversations yet in this workspace."}
+              ? "No conversations of yours yet in this system."
+              : "No company conversations yet in this system."}
           </div>
         )}
         {sessions.map((s) => {

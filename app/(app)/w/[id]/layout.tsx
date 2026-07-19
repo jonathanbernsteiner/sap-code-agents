@@ -79,7 +79,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
           )}
         </div>
 
-        <nav style={{ display: "flex", gap: 24, marginTop: 12 }} aria-label="Workspace sections">
+        <nav style={{ display: "flex", gap: 24, marginTop: 12 }} aria-label="System sections">
           {TABS.map((t) => {
             const href = `/w/${encodeURIComponent(name)}/${t.key}`;
             const active = pathname === href || pathname?.startsWith(href + "/");
@@ -109,7 +109,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
         {notFound ? (
           <div style={{ padding: 24 }}>
             <p style={{ fontSize: 14, color: "#6E6660" }}>
-              Workspace <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{name}</span> was not found
+              System <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{name}</span> was not found
               (or is not visible to your company).{" "}
               <Link href="/connections" style={{ color: "#CC420B", fontWeight: 600 }}>
                 Go to connections

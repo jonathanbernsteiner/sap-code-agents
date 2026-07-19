@@ -231,7 +231,7 @@ export function gradeDistributionLine(data: ReportData): string {
  */
 export function retirementStatement(data: ReportData): string | null {
   if (!data.has_usage_data) {
-    return "No usage data is available for this workspace — retirement analysis requires execution statistics.";
+    return "No usage data is available for this system — retirement analysis requires execution statistics.";
   }
   if (data.retirement.length === 0) {
     return "Usage data present; no objects met the retirement criteria.";

@@ -482,7 +482,7 @@ export default function ChatPage() {
                   ? "Read-only — this is a colleague's conversation"
                   : busy
                     ? "Working…"
-                    : "Ask about this workspace's ABAP code…"
+                    : "Ask about this system's ABAP code…"
               }
               disabled={busy || !activeIsMine}
               style={{

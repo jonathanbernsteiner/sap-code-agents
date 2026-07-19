@@ -80,7 +80,7 @@ export async function createJob(
     [name]
   );
   if (existingWs?.kind === "example") {
-    return { error: `Workspace name '${name}' collides with a built-in example workspace.` };
+    return { error: `System name '${name}' collides with a built-in example system.` };
   }
   // A custom name may replace a workspace only when it re-ingests the SAME
   // source (that is the re-ingest flow); never silently swallow an unrelated
@@ -92,7 +92,7 @@ export async function createJob(
     existingWs.company_id === companyId &&
     existingWs.source !== url
   ) {
-    return { error: `Workspace name '${name}' is already used by another of your workspaces.` };
+    return { error: `System name '${name}' is already used by another of your systems.` };
   }
 
   // idempotency: this company's active job for the same URL is returned, not

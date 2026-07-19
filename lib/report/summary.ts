@@ -183,14 +183,14 @@ export function buildFallbackSummary(
   const scopePct = retirementScopePct(snapshot);
   const sim = snapshot.usage.simulated ? " (simulated)" : "";
 
-  const s1 = `This report run analyzed ${objectsAnalyzed} objects in the workspace.`;
+  const s1 = `This report run analyzed ${objectsAnalyzed} objects in the system.`;
   const s2 =
     t1 + t2 > 0
       ? `It found ${t1} Tier-1 (machine-verified) and ${t2} Tier-2 (evidence-linked) S/4HANA incompatibilities across ${snapshot.affected_objects} objects.`
       : `It found ${t1} Tier-1 (machine-verified) and ${t2} Tier-2 (evidence-linked) S/4HANA incompatibilities.`;
   const s3 =
     snapshot.retirement_candidates === null
-      ? "No usage data is available for this workspace, so retirement analysis was not possible."
+      ? "No usage data is available for this system, so retirement analysis was not possible."
       : snapshot.retirement_candidates === 0
         ? `Usage data${sim} is present, but no objects met the retirement criteria.`
         : `${snapshot.retirement_candidates} objects are retirement candidates${sim} — zero executions in 24 months and no inbound references — which would remove ${scopePct}% of the migration scope.`;

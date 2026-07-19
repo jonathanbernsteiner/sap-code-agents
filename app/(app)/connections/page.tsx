@@ -98,7 +98,7 @@ export default function ConnectionsPage() {
   };
 
   const remove = async (name: string) => {
-    if (!window.confirm(`Delete workspace "${name}" and all its analysis data? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete system "${name}" and all its analysis data? This cannot be undone.`)) return;
     setError(null);
     const res = await fetch(`/api/workspaces?name=${encodeURIComponent(name)}`, { method: "DELETE" });
     if (!res.ok) {
@@ -129,7 +129,7 @@ export default function ConnectionsPage() {
       )}
 
       <Card>
-        <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>Connected sources</h2>
+        <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 12 }}>Connected systems</h2>
         {workspaces === null && <p style={{ fontSize: 13, color: "#A49C95" }}>Loading…</p>}
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {pendingJobs.map((j) => (
@@ -166,11 +166,11 @@ function ConnectCard({ onIngest }: { onIngest: (url: string, name?: string) => P
 
   return (
     <Card>
-      <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Connect a repository</h2>
+      <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Connect a system</h2>
       <p style={{ fontSize: 12, color: "#6E6660", marginBottom: 12 }}>
+        Currently: public ABAP git repositories. A direct SAP system connection would plug in here.
         Paste a public HTTPS git URL of an ABAP repository (abapGit layout). Caps: 3,000 ABAP files /
-        25 MB source. One ingestion runs at a time; further requests queue. More source types (e.g. a
-        direct SAP system connection) will plug in here.
+        25 MB source. One ingestion runs at a time; further requests queue.
       </p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <input
@@ -187,7 +187,7 @@ function ConnectCard({ onIngest }: { onIngest: (url: string, name?: string) => P
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && connect()}
-          placeholder={derivedName(url) || "workspace name (optional)"}
+          placeholder={derivedName(url) || "system name (optional)"}
           style={{
             flex: "1 1 180px", fontSize: 13, fontFamily: "JetBrains Mono, monospace", padding: "9px 12px",
             backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 8, outline: "none",
@@ -317,7 +317,7 @@ function SourceRow({
   const findings = Number(w.tier1_findings) + Number(w.tier2_findings);
 
   const reingest = async () => {
-    if (!window.confirm(`Re-ingest "${w.name}" from ${w.source}? The workspace is replaced by the fresh ingestion.`)) return;
+    if (!window.confirm(`Re-ingest "${w.name}" from ${w.source}? The system is replaced by the fresh ingestion.`)) return;
     setReingesting(true);
     const err = await onReingest(w.source, w.name);
     if (err) window.alert(err);

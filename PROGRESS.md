@@ -47,6 +47,25 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~21:25 — **Terminology: "workspace" → "system" (UI copy only).**
+  Routes (/w, /connections), DB tables/columns, API param names, code
+  identifiers and the agent layer (incl. the "[not in workspace]" diagram/
+  tool marker, protected by the benchmark) unchanged. Changed: sidebar item
+  label "System" (order: System · Chat · Connections · Settings, user-
+  specified); Connections headings "Connect a system" (+ sub-copy
+  "Currently: public ABAP git repositories. A direct SAP system connection
+  would plug in here." and caps text) and "Connected systems"; name field
+  placeholder "system name (optional)"; delete/re-ingest confirms; chat
+  picker label + placeholder ("Ask about this system's ABAP code…") + empty
+  states; top-bar search empty state; /w not-found + aria-label; overview/
+  objects/report tab copy (incl. "Example systems are refreshed by the
+  operator…"); exports (metadata label "System", simulated note) and
+  retirementStatement; exec-summary fallback prose; sentence-style API
+  errors users can trigger (name collisions, delete guard, example
+  read-only, chat session scope) — param-contract errors ("workspace
+  required") kept. Grammar swept (no "an system"/plural slips). Gates:
+  tsc/lint clean · tests 69/69 · build green · **golden 17/17**.
+
 - 2026-07-19 ~21:10 — **Navigation orientation fix.** Sidebar order now
   Workspace (LayoutDashboard icon) · Chat · Connections (Plug) · Settings
   (pinned). "Workspace" routes to the last-active workspace's Overview

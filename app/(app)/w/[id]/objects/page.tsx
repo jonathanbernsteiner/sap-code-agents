@@ -277,7 +277,7 @@ export default function ObjectsTab() {
               <Card>
                 <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>Dependencies</h3>
                 <p style={{ fontSize: 11, color: "#A49C95", marginBottom: 10 }}>
-                  Computed from extracted call edges — dashed nodes are not in this workspace.
+                  Computed from extracted call edges — dashed nodes are not in this system.
                 </p>
                 <MermaidDiagram definition={detail.mermaid} />
               </Card>

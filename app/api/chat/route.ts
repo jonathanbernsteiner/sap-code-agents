@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
   if (sessionId) {
     session = await getSession(String(sessionId));
     if (!session || session.workspace_id !== ws.id || session.company_id !== auth.companyId) {
-      return Response.json({ error: "session not found in this workspace" }, { status: 404 });
+      return Response.json({ error: "session not found in this system" }, { status: 404 });
     }
     if (session.created_by !== auth.userId) {
       return Response.json(

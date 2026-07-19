@@ -95,7 +95,7 @@ export default function OverviewTab() {
             <Card>
               <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>No migration report yet</h3>
               <p style={{ fontSize: 13, color: "#6E6660", marginBottom: 12 }}>
-                Risk grades and the findings summary appear after the first report run analyzes this workspace.
+                Risk grades and the findings summary appear after the first report run analyzes this system.
               </p>
               <button
                 onClick={() => router.push(wsPath("report"))}
