@@ -160,6 +160,7 @@ export default function ChatSidebar({
                 flex: 1,
                 fontSize: 12,
                 fontWeight: active ? 600 : 400,
+                whiteSpace: "nowrap",
                 padding: "5px 6px",
                 borderRadius: 6,
                 border: "none",
