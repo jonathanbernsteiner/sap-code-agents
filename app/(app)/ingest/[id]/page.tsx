@@ -30,38 +30,7 @@ interface Job {
 
 const num = (v: number | null | undefined) => Number(v ?? 0).toLocaleString("en-US");
 
-/** Progress metric of the current stage, where one is measurable. Cloning and
- *  graph have no unit counter, so no estimate is shown there. */
-function stageMetric(job: Job): { stage: string; value: number; total: number } | null {
-  if (job.status === "parsing" && job.files_total)
-    return { stage: "parsing", value: job.files_parsed ?? 0, total: job.files_total };
-  if (job.status === "summarizing" && job.summaries_planned)
-    return { stage: "summarizing", value: job.summaries_done, total: job.summaries_planned };
-  return null;
-}
-
-/** Rough time remaining, extrapolated from throughput observed since the
- *  first sample of the current stage. Null until there is enough movement
- *  to extrapolate from (≥3s elapsed and visible progress). */
-function useEtaEstimate(job: Job | null): string | null {
-  const anchor = useRef<{ stage: string; value: number; t: number } | null>(null);
-  if (!job) return null;
-  const metric = stageMetric(job);
-  if (!metric) {
-    anchor.current = null;
-    return null;
-  }
-  if (!anchor.current || anchor.current.stage !== metric.stage) {
-    anchor.current = { stage: metric.stage, value: metric.value, t: Date.now() };
-    return null;
-  }
-  const elapsed = (Date.now() - anchor.current.t) / 1000;
-  const done = metric.value - anchor.current.value;
-  if (elapsed < 3 || done <= 0) return null;
-  const remaining = (metric.total - metric.value) / (done / elapsed);
-  if (remaining < 60) return "under a minute";
-  return `about ${Math.round(remaining / 60)} min`;
-}
+const ACTIVE_STATUSES: Job["status"][] = ["cloning", "parsing", "graph", "summarizing"];
 
 // 'ready' ranks past the Ready card (pos > stagePos → done): the terminal
 // status renders as a completed stage, not a running one.
@@ -133,7 +102,6 @@ export default function IngestProgressPage() {
   const [job, setJob] = useState<Job | null>(null);
   const [notFound, setNotFound] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const eta = useEtaEstimate(job);
 
   useEffect(() => {
     let stopped = false;
@@ -192,9 +160,9 @@ export default function IngestProgressPage() {
 
             <PipelineStages stages={buildStages(job)} />
 
-            {eta && (
+            {ACTIVE_STATUSES.includes(job.status) && (
               <p style={{ fontSize: 12, color: "#A49C95", marginTop: 10 }}>
-                Estimated time remaining: {eta} — rough estimate from current throughput.
+                Processing — this can take a while for larger repositories.
               </p>
             )}
 
