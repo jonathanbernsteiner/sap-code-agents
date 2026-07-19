@@ -602,7 +602,7 @@ export default function ReportTab() {
               onClick={() => setShowTier3((s) => !s)}
               style={{ fontSize: 14, fontWeight: 600, background: "none", border: "none", cursor: "pointer", color: "#6E6660", padding: 0, fontFamily: "inherit" }}
             >
-              {showTier3 ? "▾" : "▸"} Tier 3 — unverified observations ({tiered(3).length}) — collapsed, never in headline numbers
+              {showTier3 ? "▾" : "▸"} Tier 3 — unverified observations from this run ({tiered(3).length}) — transient by design: not persisted across runs, never counted
             </button>
             {showTier3 && <div style={{ marginTop: 12 }}><FlatFindingList findings={tiered(3)} fileUrl={fileUrl} /></div>}
           </Card>

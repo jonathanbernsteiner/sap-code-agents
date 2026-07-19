@@ -21,7 +21,7 @@ export function methodologyParagraphs(data: {
   return [
     {
       heading: "Evidence tiers",
-      text: "Tier 1 findings are machine-verified: a deterministic validator confirmed the incompatibility on the cited line. Tier 2 findings are evidence-linked: the citation was located verbatim in the stored source, but the interpretation needs expert review. Tier 3 items are unverified observations; they are collapsed and never counted in headline numbers.",
+      text: "Tier 1 findings are machine-verified: a deterministic validator confirmed the incompatibility on the cited line. Tier 2 findings are evidence-linked: the citation was located verbatim in the stored source, but the interpretation needs expert review. Tier 3 items are unverified observations from the current run — transient by design: because their citations could not be located verbatim, they are never counted in headline numbers and are not persisted across runs.",
     },
     {
       heading: "Rules and sources",

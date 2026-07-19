@@ -367,10 +367,10 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
     // ---- Tier 3 ----
     const t3 = byTier(3);
     if (t3.length > 0) {
-      h2(doc, `Tier 3 — unverified observations (${t3.length})`);
+      h2(doc, `Tier 3 — unverified observations from this run (${t3.length})`);
       para(
         doc,
-        "Never counted in headline numbers; the citations could not be located verbatim in the stored source.",
+        "Transient by design: these citations could not be located verbatim in the stored source, so they are never counted in headline numbers and are not persisted across runs (Tiers 1–2 are stable and carried forward; Tier 3 is per-run scratch).",
         { color: MUTED, size: 8.5 }
       );
       for (const f of t3) {

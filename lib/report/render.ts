@@ -157,8 +157,8 @@ function tier3Section(rows: ReportFindingRow[]): string | null {
     .map((f) => `### ${f.object_name} — ${f.title}\n\n${f.detail}\n\n${evidenceBlock(f)}`)
     .join("\n");
   return (
-    `## Tier 3 — unverified observations (${rows.length})\n\n` +
-    `Never counted in headline numbers; the citations could not be located verbatim in the stored source.\n\n` +
+    `## Tier 3 — unverified observations from this run (${rows.length})\n\n` +
+    `Transient by design: these citations could not be located verbatim in the stored source, so they are never counted in headline numbers and are not persisted across runs (Tiers 1–2 are stable and carried forward; Tier 3 is per-run scratch).\n\n` +
     body
   );
 }
