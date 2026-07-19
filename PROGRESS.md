@@ -47,6 +47,19 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~18:45 — **UI: custom Select dropdown** (user-reported: native
+  `<select>` popup overlapped the trigger with system-blue highlight). New
+  `components/ui/Select.tsx` (panel opens below the trigger, full trigger
+  width, white card + soft shadow, orange check on selected, warm hover,
+  keyboard nav + outside-click close); replaces native selects in
+  WorkspacePicker and the invite-role field; mirrored into
+  `design-guidance/components/ui/` and DESIGN_PROMPT.md now forbids native
+  `<select>`. Gates: tsc clean · lint clean · tests 63/63 · isolated build
+  green. Commit ad5a857 (also carried a concurrent session's in-flight
+  settings-section work — full tree green). Deployed to production
+  (sap-code-agents-pnh4a8z3l) and smoke-tested: / 307→login, /login 200,
+  /api/workspaces 401 unauthenticated.
+
 - 2026-07-19 ~18:20 — **Change Orders 04/05/06 done** (grades & overview →
   process areas → pipeline stages; implemented in that order, all gates
   re-run green after each part).
