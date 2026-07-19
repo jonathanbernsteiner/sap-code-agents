@@ -230,15 +230,14 @@ export default function ReportTab() {
           >
             Export CSV
           </a>
-          {/* PDF = the browser's print-to-PDF over this page; print CSS strips
-              the app chrome and paginates the cards. WYSIWYG: expanded rows
-              and Tier 3 print exactly as shown on screen. */}
-          <button
-            onClick={() => window.print()}
-            style={{ fontSize: 13, fontWeight: 600, color: "#1B1817", backgroundColor: "#FFFFFF", border: "1px solid #E8E2DB", borderRadius: 8, padding: "8px 14px", cursor: "pointer", fontFamily: "inherit" }}
+          {/* Server-rendered PDF (lib/report/pdf.ts) — downloads directly,
+              no print dialog. The print CSS stays for manual Cmd+P. */}
+          <a
+            href={`/api/report/export?workspace=${encodeURIComponent(selected)}&format=pdf`}
+            style={{ fontSize: 13, fontWeight: 600, color: "#1B1817", backgroundColor: "#FFFFFF", border: "1px solid #E8E2DB", borderRadius: 8, padding: "8px 14px", textDecoration: "none" }}
           >
             Export PDF
-          </button>
+          </a>
         </div>
       </div>
 
