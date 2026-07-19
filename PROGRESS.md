@@ -1,5 +1,104 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## OVERNIGHT RUN CO-07/08/09 (2026-07-19 → 07-20) — consultant-grade report restructure
+
+All six work packages **done**, none skipped. Commits b4db707 → 7288ce4 on main.
+Gates: unit tests 75/75 · golden 22/22 (extended, never weakened — +5 new
+assertions) · build green · fresh-seed + stable-run self-check + full
+click-path smoke test passed (evidence below).
+
+Per-WP status:
+
+- **WP1 / CO-07 source layer — done.** `incompatibility_rules` gains
+  `source_excerpt`, `excerpt_source_url`, `remediation_effort`,
+  `effort_rationale`, `verified_release` (migration 012). All 12 excerpts
+  quote the PUBLIC Simplification List for SAP S/4HANA 2023 FPS3
+  (help.sap.com, no login) verbatim with `#page=N` anchors.
+  **Excerpt-diff log** (verification against the re-fetched PDF, sha256
+  eb35dd58…, 1482 pages): 11/12 verbatim, 1/12 verbatim under hyphen-wrap
+  normalization ("de-normalized" wraps across a line in the PDF).
+  **Corrections made before seeding** (all toward the source): 4 of the 12
+  drafted excerpts were non-contiguous sentence joins or dropped a
+  parenthetical — konv-prcd-elements (restored skipped sentence),
+  mb-transactions-migo (contiguous span incl. "(see note 2319579)."),
+  fi-index-aggregate-acdoca (contiguous claim pair incl. note 1976487 ref),
+  co-totals-acdoca (dropped a sentence pulled from a later paragraph).
+  SAP's own typos kept verbatim ("by suing", "by make use"). Bonus: the
+  Simplification List p.987/989 pins Note 2226380 as the *custom-code* note
+  of the rebate item (item note: 2267377) — recorded in the rule description;
+  the last open note-verification ⚠ is resolved.
+- **WP2 / rule catalog — done.** New top-level `/rules` page + BookOpen rail
+  item: per rule the severity/effort chips, Simplification Item + verified
+  release, verbatim excerpt with page link, deterministic detection spec,
+  canonical `me.sap.com/notes/<n>` link, public-doc link, company-scoped
+  finding counts (own + example workspaces only). Tier-1 report headers
+  link in ("view rule").
+- **WP3 / grounding in reports — done.** Simplification Item, severity +
+  effort chips and the verbatim source quote render in Tier-1 groups on
+  screen, in MD and in PDF; shared "Methodology & data provenance" section
+  (lib/report/methodology.ts) added to all three surfaces.
+- **WP4 / CO-08 deterministic Tier 2 — done.** Root-cause merge (shared
+  claim tokens OR same-file citations within ±3 lines, union-find) +
+  sticky finding identity (previous run's Tier-2 findings re-verified
+  verbatim against stored source, carried forward with exact wording;
+  stale evidence drops automatically). `findings.extra_evidence` (migration
+  013) holds merged citations. Discovered: claude-sonnet-5 REJECTS the
+  `temperature` parameter — stability is structural, not sampling-based.
+  Evidence: pre-restructure Tier-2 bounced 8→11→8→10; post-fix runs
+  991969c1 and 4a35647e byte-identical (9/6/0), and after the fresh seed
+  runs b5607971/98bc0f75 + the golden run held 9 Tier-1 + 8 Tier-2
+  identical across three consecutive runs.
+- **WP5 / CO-09 dispositions — done.** `object_dispositions` view
+  (migration 014; retire > redesign D > adapt C > review B > keep A,
+  retirement wins), "Object inventory & disposition" table +
+  usage×risk quadrant + findings-in-retirement net numbers +
+  deterministic "Recommended next steps" line in UI/MD/PDF. Flagship
+  demo fact now on screen: ZGM_LEGACY_MB01_BATCH is grade D **and**
+  disposition Retire — 2 Tier-1 + 3 Tier-2 findings leave scope by
+  deletion, not fixing.
+- **WP6 / export overhaul — done.** CSV is a clean triage worklist: single
+  header row (no `#` comments), 27 columns incl. grade, disposition,
+  severity, effort, simplification item, detail, extra citation locations,
+  usage, inbound refs + four EMPTY triage columns (status, assigned_to,
+  decision, comment). Export buttons reordered: PDF primary, CSV, Markdown.
+
+Final self-check evidence:
+
+- Fresh seed from fixtures (13 objects, 100% parse) → runs converge under
+  sticky identity; smoke test caught one real defect mid-check (a tokenless
+  Tier-2 title escaping the merge → duplicate MATNR finding) — fixed with
+  the ±3-line adjacency edge (commit 7288ce4), after which tiers 1+2 were
+  identical across three consecutive runs (9 T1 / 8 T2; MATNR hold-out =
+  exactly 1 finding with 3 extra citations).
+- Click-path smoke test (Chrome, logged in as the seeded smoke user):
+  Connections → Overview → Objects → /rules catalog → Report (inventory,
+  quadrant, source quotes, methodology all render) → all three export
+  buttons → downloads landed byte-identical to server-side renders
+  (PDF 25,424 B / CSV 17,827 B / MD 24,654 B); PDF content-verified with
+  pypdf (12 pages, all new sections present).
+- Ops note: the long-running dev server on :3100 broke mid-check because
+  `npm run build` (gate runs) replaced `.next` under it — restarted with a
+  clean cache; use a separate build dir or stop dev before builds to avoid.
+
+Open items / known variance:
+
+- **Tier 3 flaps 0–2 per run** (unlocatable-quote observations; by design
+  never counted in headlines, never carried — carrying unverifiable items
+  would violate re-verification). Visible only in the collapsed Tier-3
+  header count and debug surfaces. If demo-bulletproof Tier-3 is wanted:
+  either suppress persistence of unlocatable observations or pin them via
+  a suppression rule — deliberate product decision, not taken unilaterally.
+- Sticky Tier-2 sets can still legitimately GROW when a run discovers a
+  genuinely new cause (it then persists); golden gate enforces no-loss /
+  no-rewording, not no-growth.
+- Smoke-test account left in place for demo rehearsal:
+  smoke-overnight@example.com (company "Smoke Test Co") — delete via
+  Supabase if unwanted.
+- Not deployed to production (no deploy was requested); local main is
+  8 commits ahead of origin — push + `vercel` deploy when ready.
+- The `overview_to-be-deleted/` folder with the old exports/screenshots is
+  untouched (user's material; older exports are now outdated).
+
 ## CLOSING SUMMARY (2026-07-19)
 
 All 6 phases **done**; every gate passed with evidence below. Built overnight:
