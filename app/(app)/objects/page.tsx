@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Card from "../../../components/ui/Card";
+import GradeBadge, { type Grade } from "../../../components/ui/GradeBadge";
 import Markdown, { stripMarkdown } from "../../../components/Markdown";
 import MermaidDiagram from "../../../components/MermaidDiagram";
 import WorkspacePicker from "../../../components/WorkspacePicker";
@@ -17,6 +18,8 @@ interface ObjectRow {
   last_executed: string | null;
   simulated: boolean | null;
   inbound_refs: string;
+  grade: Grade;
+  process_areas: string[] | null;
 }
 
 interface Finding {
@@ -28,6 +31,8 @@ interface Finding {
   evidence: string | null;
   validator: string | null;
   validator_passed: boolean | null;
+  severity: string | null;
+  replacement: string | null;
   sap_note: string | null;
   source_url: string | null;
 }
@@ -43,6 +48,8 @@ interface Detail {
     summary_model: string | null;
     source: string;
   };
+  grade: Grade;
+  process_areas: string[];
   usage: { call_count_24m: string; last_executed: string | null; simulated: boolean } | null;
   simulated_usage: boolean;
   findings: Finding[];
@@ -53,6 +60,8 @@ export default function ObjectsPage() {
   const { workspaces, selected, setSelected } = useWorkspace();
   const [rows, setRows] = useState<ObjectRow[]>([]);
   const [filter, setFilter] = useState("");
+  const [gradeFilter, setGradeFilter] = useState("");
+  const [areaFilter, setAreaFilter] = useState("");
   const [active, setActive] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [focusConsumed, setFocusConsumed] = useState(false);
@@ -68,22 +77,29 @@ export default function ObjectsPage() {
     if (selected) prevWorkspace.current = selected;
   }, [selected]);
 
-  // deep link from the top-bar search: /objects?focus=NAME
+  // deep links: /objects?focus=NAME (top-bar search), ?grade=D (overview
+  // grade segment), ?area=Purchasing (process chips / overview panel)
   useEffect(() => {
-    const focus = new URLSearchParams(window.location.search).get("focus");
+    const params = new URLSearchParams(window.location.search);
+    const focus = params.get("focus");
     if (focus) {
       setFilter(focus.toUpperCase());
       setActive(focus.toUpperCase());
     }
+    setGradeFilter(params.get("grade") ?? "");
+    setAreaFilter(params.get("area") ?? "");
     setFocusConsumed(true);
   }, []);
 
   useEffect(() => {
     if (!selected || !focusConsumed) return;
-    fetch(`/api/objects?workspace=${encodeURIComponent(selected)}&q=${encodeURIComponent(filter)}`)
+    const qs = new URLSearchParams({ workspace: selected, q: filter });
+    if (gradeFilter) qs.set("grade", gradeFilter);
+    if (areaFilter) qs.set("process_area", areaFilter);
+    fetch(`/api/objects?${qs}`)
       .then((r) => r.json())
       .then((d) => setRows(d.objects ?? []));
-  }, [selected, filter, focusConsumed]);
+  }, [selected, filter, gradeFilter, areaFilter, focusConsumed]);
 
   useEffect(() => {
     if (!selected || !active) return;
@@ -111,6 +127,16 @@ export default function ObjectsPage() {
             fontFamily: "inherit",
           }}
         />
+        {(gradeFilter || areaFilter) && (
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {gradeFilter && (
+              <FilterChip label={`Grade: ${gradeFilter}`} onClear={() => setGradeFilter("")} />
+            )}
+            {areaFilter && (
+              <FilterChip label={`Process: ${areaFilter}`} onClear={() => setAreaFilter("")} />
+            )}
+          </div>
+        )}
         <div style={{ overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
           {rows.map((o) => (
             <button
@@ -126,16 +152,19 @@ export default function ObjectsPage() {
                 fontFamily: "inherit",
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: "#1B1817", fontFamily: "JetBrains Mono, monospace" }}>
-                  {o.name}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                  <GradeBadge grade={o.grade} size={16} />
+                  <span style={{ fontSize: 13, fontWeight: 600, color: "#1B1817", fontFamily: "JetBrains Mono, monospace", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {o.name}
+                  </span>
                 </span>
-                <span style={{ fontSize: 11, color: "#A49C95" }}>{o.object_type}</span>
+                <span style={{ fontSize: 11, color: "#A49C95", flexShrink: 0 }}>{o.object_type}</span>
               </div>
               <div style={{ fontSize: 12, color: "#6E6660", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {stripMarkdown(o.summary_snippet || "") || (o.parse_status === "failed" ? "parse failed — raw source stored" : "")}
               </div>
-              <div style={{ fontSize: 11, color: "#A49C95", marginTop: 4, display: "flex", gap: 10 }}>
+              <div style={{ fontSize: 11, color: "#A49C95", marginTop: 4, display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <span>{o.inbound_refs} inbound refs</span>
                 {o.call_count_24m !== null && (
                   <span>
@@ -144,6 +173,9 @@ export default function ObjectsPage() {
                   </span>
                 )}
                 {o.category && <span>{o.category}</span>}
+                {(o.process_areas ?? []).map((a) => (
+                  <ProcessChip key={a} area={a} onClick={() => setAreaFilter(a)} />
+                ))}
               </div>
             </button>
           ))}
@@ -165,9 +197,15 @@ export default function ObjectsPage() {
         {detail && detail.object && (
           <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <Card>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                <h2 style={{ fontSize: 17, fontWeight: 600, fontFamily: "JetBrains Mono, monospace" }}>{detail.object.name}</h2>
-                <span style={{ fontSize: 12, color: "#A49C95" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  <GradeBadge grade={detail.grade} size={22} />
+                  <h2 style={{ fontSize: 17, fontWeight: 600, fontFamily: "JetBrains Mono, monospace" }}>{detail.object.name}</h2>
+                  {detail.process_areas.map((a) => (
+                    <ProcessChip key={a} area={a} onClick={() => { setAreaFilter(a); }} />
+                  ))}
+                </span>
+                <span style={{ fontSize: 12, color: "#A49C95", flexShrink: 0 }}>
                   {detail.object.object_type}
                   {detail.object.category ? ` · ${detail.object.category}` : ""} · parse {detail.object.parse_status}
                 </span>
@@ -213,6 +251,20 @@ export default function ObjectsPage() {
                           {f.evidence_file}:{f.evidence_line} {f.evidence}
                         </pre>
                       )}
+                      {/* CO-04: display-only remediation — Tier-1 renders the
+                          rule's seeded replacement, Tier-2 is expert-review */}
+                      {f.tier === 1 && f.replacement && (
+                        <div style={{ fontSize: 12, color: "#1B1817", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "8px 10px", marginTop: 6 }}>
+                          <span style={{ fontWeight: 600, color: "#CC420B" }}>Suggested remediation: </span>
+                          {f.replacement}
+                        </div>
+                      )}
+                      {f.tier === 2 && (
+                        <div style={{ fontSize: 12, color: "#6E6660", marginTop: 6 }}>
+                          <span style={{ fontWeight: 600 }}>Requires expert review</span> — evidence-linked
+                          finding; interpretation is not machine-verified.
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -239,5 +291,45 @@ export default function ObjectsPage() {
         )}
       </div>
     </div>
+  );
+}
+
+function FilterChip({ label, onClear }: { label: string; onClear: () => void }) {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "3px 8px" }}>
+      {label}
+      <button
+        onClick={onClear}
+        aria-label={`Clear filter ${label}`}
+        style={{ background: "none", border: "none", color: "#CC420B", cursor: "pointer", padding: 0, fontSize: 12, lineHeight: 1, fontFamily: "inherit" }}
+      >
+        ✕
+      </button>
+    </span>
+  );
+}
+
+/** Process-area chip (CO-05). A span, not a button — it renders inside the
+ *  list-row buttons; clicks filter the list. */
+function ProcessChip({ area, onClick }: { area: string; onClick: () => void }) {
+  return (
+    <span
+      role="button"
+      tabIndex={0}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.stopPropagation();
+          onClick();
+        }
+      }}
+      title={`Filter by process area ${area}`}
+      style={{ fontSize: 11, fontWeight: 600, color: "#6E6660", backgroundColor: "#F0EDE8", borderRadius: 6, padding: "1px 7px", cursor: "pointer", whiteSpace: "nowrap" }}
+    >
+      {area}
+    </span>
   );
 }

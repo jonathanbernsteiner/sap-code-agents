@@ -17,7 +17,7 @@
  * Run with `npm run golden` (needs .env.local; a few Sonnet calls).
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { closePool } from "../lib/db/client";
+import { closePool, query } from "../lib/db/client";
 import { getReportData, type ReportData } from "../lib/report/data";
 import { runReport, type RunReportResult } from "../lib/report/job";
 
@@ -126,5 +126,32 @@ describe("golden report — example-manufacturer", () => {
   it("retirement condition is explicit (usage present for this workspace)", () => {
     expect(data.has_usage_data).toBe(true);
     expect(data.simulated_usage).toBe(true);
+  });
+
+  it("grade distribution matches the deterministic expectation (CO-04)", async () => {
+    // D and C derive solely from the pinned Tier-1 set above: exactly one
+    // object (ZGM_LEGACY_MB01_BATCH) has a severity-high Tier-1 rule hit
+    // (mb-transactions-migo), five more carry medium-severity Tier-1 hits.
+    // The A/B split among the remaining 7 objects depends on the LLM Tier-2
+    // set, so it is asserted structurally: hold-out is B, everything graded.
+    expect(data.grades).not.toBeNull();
+    expect(data.grades!.D).toBe(1);
+    expect(data.grades!.C).toBe(5);
+    expect(data.grades!.A + data.grades!.B).toBe(7);
+
+    const rows = await query<{ name: string; grade: string | null }>(
+      `select o.name, g.grade
+       from object_risk_grades g
+       join objects o on o.id = g.object_id
+       join workspaces w on w.id = g.workspace_id
+       where w.name = $1`,
+      [WORKSPACE]
+    );
+    expect(rows).toHaveLength(
+      data.grades!.A + data.grades!.B + data.grades!.C + data.grades!.D
+    );
+    expect(rows.every((r) => r.grade !== null)).toBe(true); // no ungraded after a run
+    expect(rows.find((r) => r.name === "ZGM_LEGACY_MB01_BATCH")?.grade).toBe("D");
+    expect(rows.find((r) => r.name === HOLD_OUT)?.grade).toBe("B");
   });
 });

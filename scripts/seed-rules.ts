@@ -14,8 +14,8 @@ async function main() {
     await query(
       `insert into incompatibility_rules
          (id, title, description, sap_note, simplification_item, source_url, detection, replacement,
-          tier1_eligible, source_status, verified_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          tier1_eligible, source_status, verified_at, severity)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        on conflict (id) do update set
          title = excluded.title,
          description = excluded.description,
@@ -26,7 +26,8 @@ async function main() {
          replacement = excluded.replacement,
          tier1_eligible = excluded.tier1_eligible,
          source_status = excluded.source_status,
-         verified_at = excluded.verified_at`,
+         verified_at = excluded.verified_at,
+         severity = excluded.severity`,
       [
         r.id,
         r.title,
@@ -42,6 +43,9 @@ async function main() {
         // in rules.json — absent fields mean unverified.
         r.source_status === "verified" ? "verified" : "unverified",
         r.verified_at ?? null,
+        // grade reference data: 'high' = construct removed outright in
+        // S/4HANA, 'medium' = replaced data model with compatibility views
+        r.severity ?? "medium",
       ]
     );
   }

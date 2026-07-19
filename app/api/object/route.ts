@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
   );
   const findings = await query(
     `select f.tier, f.title, f.detail, f.evidence_file, f.evidence_line, f.evidence,
-            f.validator, f.validator_passed,
+            f.validator, f.validator_passed, r.severity, r.replacement,
             case when r.source_status = 'verified' then r.sap_note else null end as sap_note,
             case when r.source_status = 'verified' then r.source_url else null end as source_url
      from findings f left join incompatibility_rules r on r.id = f.rule_id
@@ -60,10 +60,20 @@ export async function GET(req: NextRequest) {
      order by f.tier, f.title`,
     [wsId, obj.id]
   );
+  const [gradeRow] = await query<{ grade: string | null }>(
+    `select grade from object_risk_grades where object_id = $1`,
+    [obj.id]
+  );
+  const processAreas = await query<{ process_area: string }>(
+    `select process_area from object_process_areas where object_id = $1 order by process_area`,
+    [obj.id]
+  ).catch(() => []); // view arrives with Change Order 05
   const mermaid = await diagramForObject(wsId, name);
 
   return Response.json({
     object: obj,
+    grade: gradeRow?.grade ?? null,
+    process_areas: processAreas.map((p) => p.process_area),
     usage: usage ?? null,
     simulated_usage: ws.simulated_usage,
     findings,

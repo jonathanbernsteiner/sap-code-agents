@@ -155,6 +155,27 @@ date (2026-07-18) minus a seeded 0–13 days. Objects marked `dead: true` in
 `fixtures/manifest.json` are forced to `0` with no last-executed date;
 non-executable types (INTF, TABL) get no row. Identical output on every run.
 
+## Migration Risk Grade
+
+Every object carries a deterministic **Migration Risk Grade** (Change Order 04),
+derived exclusively from the persisted findings of the workspace's latest
+finished report run by the SQL view `object_risk_grades` — recomputed
+automatically per run, never stored, never LLM-assigned:
+
+- **D** — at least one Tier-1 finding from a *severity-high* rule
+- **C** — at least one Tier-1 finding, but none severity-high
+- **B** — at least one Tier-2 finding and zero Tier-1 findings
+- **A** — zero Tier-1 and Tier-2 findings
+- **Ungraded** — the workspace has no finished report run yet (rendered as a
+  muted "–", never as A)
+
+Rule severity is seeded reference data in `lib/rules/rules.json`: **high** means
+the construct is removed outright in S/4HANA (transaction, function module, or
+functionality no longer available/filled — hard runtime failure or silently
+wrong results); **medium** means the data model is replaced but compatibility
+views cover transitional reads. This is not SAP's "Clean Core Level" or ATC —
+it is a grade over this tool's own evidence-tiered findings.
+
 ## Hold-out sequencing note
 
 Exactly one fixture object contains a *semantic* S/4HANA incompatibility that no

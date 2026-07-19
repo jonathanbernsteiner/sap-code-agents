@@ -26,6 +26,8 @@ export interface ReportFindingRow {
   simplification_item: string | null;
   source_url: string | null;
   replacement: string | null;
+  /** CO-05: the finding's object's process areas (derived, may be empty) */
+  process_areas: string[] | null;
 }
 
 export interface RetirementRow {
@@ -43,6 +45,9 @@ export interface ReportData {
   simulated_usage: boolean;
   has_usage_data: boolean;
   run: { id: string; finished_at: string; objects_analyzed: number | null } | null;
+  /** CO-04: Migration Risk Grade distribution from the object_risk_grades
+   *  view (null until a report run exists — objects are then ungraded) */
+  grades: { A: number; B: number; C: number; D: number } | null;
   headline: {
     tier1: number;
     tier2: number;
@@ -97,7 +102,9 @@ export async function getReportData(
             case when r.source_status = 'verified' then r.sap_note else null end as sap_note,
             case when r.source_status = 'verified' then r.simplification_item else null end as simplification_item,
             case when r.source_status = 'verified' then r.source_url else null end as source_url,
-            r.replacement
+            r.replacement,
+            (select array_agg(pa.process_area order by pa.process_area)
+             from object_process_areas pa where pa.object_id = o.id) as process_areas
      from findings f
      join objects o on o.id = f.object_id
      left join incompatibility_rules r on r.id = f.rule_id`;
@@ -119,6 +126,17 @@ export async function getReportData(
     [ws.id]
   );
 
+  let grades: ReportData["grades"] = null;
+  if (run) {
+    grades = { A: 0, B: 0, C: 0, D: 0 };
+    const gradeRows = await query<{ grade: string | null; n: string }>(
+      `select grade, count(*) as n from object_risk_grades
+       where workspace_id = $1 and grade is not null group by grade`,
+      [ws.id]
+    );
+    for (const g of gradeRows) grades[g.grade as keyof typeof grades] = Number(g.n);
+  }
+
   const total = Number(headline.total);
   const parseOk = Number(headline.parse_ok);
   const data: ReportData = {
@@ -128,6 +146,7 @@ export async function getReportData(
     simulated_usage: ws.simulated_usage,
     has_usage_data: Number(headline.usage_rows) > 0,
     run: run ?? null,
+    grades,
     headline: {
       tier1: Number(headline.tier1),
       tier2: Number(headline.tier2),
@@ -150,6 +169,12 @@ export async function getReportData(
     );
   }
   return data;
+}
+
+/** CO-04 — one shared rendering of the run's grade distribution. */
+export function gradeDistributionLine(data: ReportData): string {
+  if (!data.grades) return "not graded — no report run yet";
+  return (["A", "B", "C", "D"] as const).map((g) => `${g}: ${data.grades![g]}`).join(" · ");
 }
 
 /**

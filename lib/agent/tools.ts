@@ -12,11 +12,16 @@ export const TOOL_DEFINITIONS: Anthropic.Tool[] = [
   {
     name: "search_objects",
     description:
-      "Search objects in the current workspace by name or summary text. Returns name, type, category, parse status and a summary snippet. Use this first to find relevant objects.",
+      "Search objects in the current workspace by name or summary text. Returns name, type, category, parse status, a summary snippet, the SQL-computed migration_risk_grade (A best … D worst, null = not yet covered by a report run) and process_areas (derived from the object's table accesses). Use this first to find relevant objects. For process-level questions ('everything in Goods Movement'), pass process_area with an empty query.",
     input_schema: {
       type: "object",
       properties: {
-        query: { type: "string", description: "Substring to match against object names and summaries (case-insensitive)" },
+        query: { type: "string", description: "Substring to match against object names and summaries (case-insensitive). May be empty when process_area is set." },
+        process_area: {
+          type: "string",
+          description:
+            "Optional exact process-area filter, e.g. 'Goods Movement / Inventory', 'Purchasing', 'Sales', 'Finance', 'Pricing / Conditions', 'Material Master', 'Vendor Master', 'Production'",
+        },
         limit: { type: "integer", description: "Max results (default 10, max 20)" },
       },
       required: ["query"],
@@ -25,7 +30,7 @@ export const TOOL_DEFINITIONS: Anthropic.Tool[] = [
   {
     name: "read_object",
     description:
-      "Read one object: full metadata, the Haiku-generated summary, and the raw ABAP source (truncated if very large). Use the exact object name.",
+      "Read one object: full metadata, the Haiku-generated summary, the SQL-computed migration_risk_grade and process_areas, and the raw ABAP source (truncated if very large). Use the exact object name.",
     input_schema: {
       type: "object",
       properties: {
@@ -89,16 +94,23 @@ export async function executeTool(
   switch (toolName) {
     case "search_objects": {
       const q = String(input.query ?? "").trim();
+      const processArea = String(input.process_area ?? "").trim();
       const limit = Math.min(Number(input.limit) || 10, 20);
-      if (!q) return JSON.stringify({ error: "query is required" });
+      if (!q && !processArea) return JSON.stringify({ error: "query or process_area is required" });
       const rows = await query(
-        `select name, object_type, category, parse_status,
-                left(coalesce(summary, ''), 240) as summary_snippet
-         from objects
-         where workspace_id = $1 and (name ilike $2 or summary ilike $2)
-         order by (name ilike $2) desc, name
-         limit $3`,
-        [workspaceId, `%${q}%`, limit]
+        `select o.name, o.object_type, o.category, o.parse_status,
+                left(coalesce(o.summary, ''), 240) as summary_snippet,
+                g.grade as migration_risk_grade,
+                (select array_agg(pa.process_area order by pa.process_area)
+                 from object_process_areas pa where pa.object_id = o.id) as process_areas
+         from objects o
+         left join object_risk_grades g on g.object_id = o.id
+         where o.workspace_id = $1 and ($2 = '' or o.name ilike $3 or o.summary ilike $3)
+           and ($4 = '' or exists (select 1 from object_process_areas pa
+                                   where pa.object_id = o.id and pa.process_area = $4))
+         order by (o.name ilike $3) desc, o.name
+         limit $5`,
+        [workspaceId, q, `%${q}%`, processArea, limit]
       );
       return JSON.stringify({ matches: rows, count: rows.length });
     }
@@ -106,10 +118,15 @@ export async function executeTool(
     case "read_object": {
       const name = String(input.name ?? "").trim().toUpperCase();
       const rows = await query<{ source: string; [k: string]: unknown }>(
-        `select name, object_type, category, files, parse_status, parse_errors,
-                summary, summary_model, source
-         from objects where workspace_id = $1 and name = $2
-         order by case object_type when 'CLAS' then 0 when 'INTF' then 1 when 'PROG' then 2 else 3 end
+        `select o.name, o.object_type, o.category, o.files, o.parse_status, o.parse_errors,
+                o.summary, o.summary_model, o.source,
+                g.grade as migration_risk_grade,
+                (select array_agg(pa.process_area order by pa.process_area)
+                 from object_process_areas pa where pa.object_id = o.id) as process_areas
+         from objects o
+         left join object_risk_grades g on g.object_id = o.id
+         where o.workspace_id = $1 and o.name = $2
+         order by case o.object_type when 'CLAS' then 0 when 'INTF' then 1 when 'PROG' then 2 else 3 end
          limit 1`,
         [workspaceId, name]
       );

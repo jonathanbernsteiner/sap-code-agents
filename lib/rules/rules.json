@@ -23,6 +23,7 @@
       },
       "replacement": "PRCD_ELEMENTS via released CDS view V_KONV; use SD pricing APIs instead of direct table access",
       "tier1_eligible": true,
+      "severity": "medium",
       "source_status": "verified",
       "verified_at": "2026-07-19T16:30:00Z"
     },
@@ -49,6 +50,7 @@
       },
       "replacement": "MATDOC (writes only via BAPI_GOODSMVT_CREATE / BAPI_GOODSMVT_CANCEL); reads via compatibility views or NSDM CDS views",
       "tier1_eligible": true,
+      "severity": "medium",
       "source_status": "verified",
       "verified_at": "2026-07-19T16:30:00Z"
     },
@@ -82,6 +84,7 @@
       },
       "replacement": "ACDOCA (Universal Journal) and released CDS views; BSEG/BKPF remain for document data",
       "tier1_eligible": true,
+      "severity": "medium",
       "source_status": "verified",
       "verified_at": "2026-07-19T16:30:00Z"
     },
@@ -117,6 +120,7 @@
       },
       "replacement": "Transaction MIGO in dialog; BAPI_GOODSMVT_CREATE / BAPI_GOODSMVT_CANCEL in code",
       "tier1_eligible": true,
+      "severity": "high",
       "source_status": "verified",
       "verified_at": "2026-07-19T16:30:00Z"
     },
@@ -153,6 +157,7 @@
       },
       "replacement": "Transaction BP with Customer/Vendor Integration (CVI); Business Partner SOAP/OData APIs instead of DEBMAS/CREMAS-style batch input",
       "tier1_eligible": true,
+      "severity": "high",
       "source_status": "verified",
       "verified_at": "2026-07-19T16:30:00Z"
     },
@@ -179,6 +184,7 @@
       },
       "replacement": "Status fields on VBAK/VBAP, LIKP/LIPS, VBRK; helper FMs SD_VBUK_READ_FROM_DOC / SD_VBUP_READ_FROM_DOC",
       "tier1_eligible": true,
+      "severity": "medium",
       "source_status": "verified",
       "verified_at": "2026-07-19T16:30:00Z"
     },
@@ -204,6 +210,7 @@
       },
       "replacement": "Settlement Management / Condition Contract Management (WCOCO); business volume read directly from VBRK/VBRP",
       "tier1_eligible": true,
+      "severity": "high",
       "source_status": "verified",
       "verified_at": "2026-07-19T16:30:00Z"
     },
@@ -223,6 +230,7 @@
       },
       "replacement": "Transaction UKM_BP (Business Partner role UKM000) and FSCM Credit Management (UKM_*) APIs",
       "tier1_eligible": true,
+      "severity": "high",
       "source_status": "verified",
       "verified_at": "2026-07-19T16:30:00Z"
     },
@@ -250,6 +258,7 @@
       },
       "replacement": "ACDOCA (Universal Journal) and released CDS views; V_COEP/V_COSS/V_COSP compatibility views for transitional reads",
       "tier1_eligible": true,
+      "severity": "medium",
       "source_status": "verified",
       "verified_at": "2026-07-19T16:30:00Z"
     },
@@ -279,6 +288,7 @@
       },
       "replacement": "ACDOCA / FAAT_DOC_IT / FAAT_PLAN_VALUES via released Asset Accounting APIs; FAAV_* compatibility views for transitional reads",
       "tier1_eligible": true,
+      "severity": "medium",
       "source_status": "verified",
       "verified_at": "2026-07-19T16:30:00Z"
     },
@@ -297,13 +307,14 @@
       },
       "replacement": "BAPI_GOODSMVT_CREATE (post) and BAPI_GOODSMVT_CANCEL (reverse)",
       "tier1_eligible": true,
+      "severity": "high",
       "source_status": "verified",
       "verified_at": "2026-07-19T16:30:00Z"
     },
     {
       "id": "foreign-trade-eikp-eipo",
       "title": "SD-FT/MM-FT foreign trade replaced by GTS / International Trade",
-      "description": "The classic Foreign Trade components (SD-FT, MM-FT) are not available in S/4HANA — SAP GTS or S/4HANA International Trade is the successor — and the foreign trade document tables EIKP and EIPO are no longer populated (Intrastat data is determined directly from master data and Customizing). Custom code reading or writing EIKP/EIPO gets no data for S/4HANA documents and must be redesigned.",
+      "description": "The classic Foreign Trade components (SD-FT, MM-FT) are not available in S/4HANA \u2014 SAP GTS or S/4HANA International Trade is the successor \u2014 and the foreign trade document tables EIKP and EIPO are no longer populated (Intrastat data is determined directly from master data and Customizing). Custom code reading or writing EIKP/EIPO gets no data for S/4HANA documents and must be redesigned.",
       "sap_note": "2267310",
       "simplification_item": "S4TWL - Foreign Trade",
       "source_url": "https://community.sap.com/t5/enterprise-resource-planning-q-a/sap-foreign-trade-not-supported-in-s-4-hana/qaq-p/574477",
@@ -323,6 +334,7 @@
       },
       "replacement": "SAP GTS (side-by-side) or SAP S/4HANA for International Trade; Intrastat via master-data-based determination",
       "tier1_eligible": true,
+      "severity": "high",
       "source_status": "verified",
       "verified_at": "2026-07-19T16:30:00Z"
     }

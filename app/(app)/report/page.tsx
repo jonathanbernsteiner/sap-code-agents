@@ -22,6 +22,7 @@ interface Finding {
   simplification_item: string | null;
   source_url: string | null;
   replacement: string | null;
+  process_areas: string[] | null;
 }
 
 interface ReportData {
@@ -30,6 +31,7 @@ interface ReportData {
   simulated_usage: boolean;
   has_usage_data: boolean;
   run: { id: string; finished_at: string; objects_analyzed: number | null } | null;
+  grades: { A: number; B: number; C: number; D: number } | null;
   headline: {
     tier1: number;
     tier2: number;
@@ -108,6 +110,12 @@ export default function ReportPage() {
               <span>Objects analyzed: {data.run?.objects_analyzed ?? data.headline.total_objects} · Parse success: {data.headline.parse_rate}</span>
               <span>
                 Usage data: {!data.has_usage_data ? "none available" : data.simulated_usage ? "present — SIMULATED" : "present"}
+              </span>
+              <span>
+                Risk grades:{" "}
+                {data.grades
+                  ? (["A", "B", "C", "D"] as const).map((g) => `${g}: ${data.grades![g]}`).join(" · ")
+                  : "not graded — no report run yet"}
               </span>
             </div>
           </Card>
@@ -210,7 +218,14 @@ function FindingList({ findings, showSuppression }: { findings: Finding[]; showS
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {findings.map((f, i) => (
         <div key={i} style={{ borderLeft: `3px solid ${f.tier === 1 ? "#F04E0D" : f.tier === 2 ? "#A49C95" : "#E8E2DB"}`, paddingLeft: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 600, fontFamily: "JetBrains Mono, monospace" }}>{f.object_name}</div>
+          <div style={{ fontSize: 13, fontWeight: 600, fontFamily: "JetBrains Mono, monospace", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            {f.object_name}
+            {(f.process_areas ?? []).map((a) => (
+              <span key={a} style={{ fontSize: 11, fontWeight: 600, fontFamily: "DM Sans, sans-serif", color: "#6E6660", backgroundColor: "#F0EDE8", borderRadius: 6, padding: "1px 7px" }}>
+                {a}
+              </span>
+            ))}
+          </div>
           <div style={{ fontSize: 13, color: "#1B1817", marginTop: 2 }}>
             {f.title}
             {f.sap_note && (
