@@ -20,7 +20,27 @@ export interface WorkspaceInfo {
   grades: Record<string, number> | null;
   /** null when the workspace has no usage data */
   retirement_candidates: string | null;
+  /** latest ingestion job of the caller's company for this source (null for
+   *  example workspaces / pre-job seeds) */
+  last_job: IngestionJobInfo | null;
   seeded_at: string;
+}
+
+export interface IngestionJobInfo {
+  id: string;
+  status: "queued" | "cloning" | "parsing" | "graph" | "summarizing" | "ready" | "failed";
+  error: string | null;
+  files_parsed: number | null;
+  files_total: number | null;
+  summaries_done: number | null;
+  summaries_planned: number | null;
+  created_at: string;
+}
+
+/** An ingestion with no workspace row yet (fresh source or failed attempt). */
+export interface PendingJob extends IngestionJobInfo {
+  git_url: string;
+  workspace_name: string;
 }
 
 /** Shared workspace selection (persisted in localStorage) + workspace list. */

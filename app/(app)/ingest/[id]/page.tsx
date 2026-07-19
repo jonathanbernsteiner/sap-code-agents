@@ -185,10 +185,10 @@ export default function IngestProgressPage() {
                 </>
               )}
               <button
-                onClick={() => router.push("/workspaces")}
+                onClick={() => router.push("/connections")}
                 style={{ fontSize: 13, fontWeight: 600, color: "#1B1817", backgroundColor: "#FFFFFF", border: "1px solid #E8E2DB", borderRadius: 8, padding: "9px 16px", cursor: "pointer", fontFamily: "inherit" }}
               >
-                Back to workspaces
+                Back to connections
               </button>
             </div>
           </>

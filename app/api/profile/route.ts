@@ -13,11 +13,18 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const auth = await requireUser(req);
   if (auth instanceof Response) return auth;
+  // last-used workspace (per user); the FK nulls out when it is deleted
+  const [last] = await query<{ name: string }>(
+    `select w.name from profiles p join workspaces w on w.id = p.last_workspace_id
+     where p.user_id = $1`,
+    [auth.userId]
+  );
   return Response.json({
     email: auth.email,
     display_name: auth.displayName,
     role: auth.role,
     company: auth.companyName,
+    last_workspace: last?.name ?? null,
   });
 }
 

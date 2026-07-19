@@ -8,7 +8,8 @@
  */
 import { useEffect } from "react";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
+import WorkspaceSwitcher from "../../../../components/WorkspaceSwitcher";
 import { useWorkspace } from "../../../../components/useWorkspace";
 
 const TABS = [
@@ -20,13 +21,21 @@ const TABS = [
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   const params = useParams<{ id: string }>();
   const pathname = usePathname();
+  const router = useRouter();
   const name = decodeURIComponent(params.id);
   const { workspaces, current, setSelected } = useWorkspace();
 
   // Keep the global selection (chat scope, top-bar search) in sync with the
-  // workspace being viewed.
+  // workspace being viewed, and persist it per user — the app root ("/")
+  // routes back to the last-used workspace.
   useEffect(() => {
-    if (name) setSelected(name);
+    if (!name) return;
+    setSelected(name);
+    fetch("/api/profile/last-workspace", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ workspace: name }),
+    }).catch(() => {});
     // setSelected is stable in behavior (localStorage + state); depending on
     // it would re-run on every render of the hook.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -52,15 +61,15 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
       {/* Workspace header + tab row */}
       <div style={{ backgroundColor: "#FFFFFF", borderBottom: "1px solid #E8E2DB", padding: "16px 24px 0" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <Link
-            href="/workspaces"
-            style={{ fontSize: 13, color: "#A49C95", textDecoration: "none", whiteSpace: "nowrap" }}
-          >
-            Workspaces /
-          </Link>
-          <h1 style={{ fontSize: 17, fontWeight: 600, color: "#1B1817", margin: 0, fontFamily: "JetBrains Mono, monospace" }}>
-            {name}
-          </h1>
+          {/* Workspace name doubles as the switcher (keeps the current tab) */}
+          <WorkspaceSwitcher
+            current={name}
+            workspaces={workspaces}
+            onSelect={(target) => {
+              const tab = activeTab && TABS.some((t) => t.key === activeTab) ? activeTab : "overview";
+              router.push(`/w/${encodeURIComponent(target)}/${tab}`);
+            }}
+          />
           {info?.kind === "example" && <HeaderBadge tone="accent">EXAMPLE</HeaderBadge>}
           {info?.simulated_usage && <HeaderBadge tone="accent">SIMULATED USAGE DATA</HeaderBadge>}
           {info && info.kind !== "example" && (
@@ -102,8 +111,8 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
             <p style={{ fontSize: 14, color: "#6E6660" }}>
               Workspace <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{name}</span> was not found
               (or is not visible to your company).{" "}
-              <Link href="/workspaces" style={{ color: "#CC420B", fontWeight: 600 }}>
-                Back to workspaces
+              <Link href="/connections" style={{ color: "#CC420B", fontWeight: 600 }}>
+                Go to connections
               </Link>
             </p>
           </div>

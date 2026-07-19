@@ -35,13 +35,36 @@ export async function GET(req: NextRequest) {
                  and not exists (select 1 from call_edges e
                                  where e.workspace_id = w.id and e.callee_id = u.object_id
                                    and e.caller_id <> u.object_id))
-            end as retirement_candidates
+            end as retirement_candidates,
+            (select to_jsonb(j) from (
+               select ij.id, ij.status, ij.error, ij.files_parsed, ij.files_total,
+                      ij.summaries_done, ij.summaries_planned, ij.created_at
+               from ingestion_jobs ij
+               where ij.company_id = $1
+                 and (ij.workspace_id = w.id or ij.workspace_name = w.name)
+               order by ij.created_at desc limit 1) j) as last_job
      from workspaces w
      where w.kind = 'example' or w.company_id = $1
      order by w.name`,
     [auth.companyId]
   );
-  return Response.json({ workspaces: rows });
+
+  // Ingestions that have no workspace row (yet): a fresh source being cloned/
+  // parsed, or a failed attempt — the Connections page shows them as pending
+  // sources with their pipeline status.
+  const pendingJobs = await query(
+    `select distinct on (workspace_name)
+            id, git_url, workspace_name, status, error, files_parsed, files_total,
+            summaries_done, summaries_planned, created_at
+     from ingestion_jobs
+     where company_id = $1
+       and status in ('queued','cloning','parsing','graph','summarizing','failed')
+       and not exists (select 1 from workspaces w where w.name = ingestion_jobs.workspace_name)
+     order by workspace_name, created_at desc`,
+    [auth.companyId]
+  );
+
+  return Response.json({ workspaces: rows, pending_jobs: pendingJobs });
 }
 
 /**

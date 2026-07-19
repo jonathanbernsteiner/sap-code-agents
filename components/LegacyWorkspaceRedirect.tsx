@@ -34,11 +34,11 @@ export default function LegacyWorkspaceRedirect({ tab }: { tab?: "overview" | "o
         if (target) {
           router.replace(`/w/${encodeURIComponent(target)}${tab ? `/${tab}${search}` : ""}`);
         } else {
-          router.replace("/workspaces");
+          router.replace("/connections");
         }
       })
       .catch(() => {
-        if (!cancelled) router.replace("/workspaces");
+        if (!cancelled) router.replace("/connections");
       });
     return () => {
       cancelled = true;

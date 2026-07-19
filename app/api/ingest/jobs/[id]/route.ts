@@ -37,3 +37,26 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   }
   return Response.json({ job });
 }
+
+/**
+ * Dismiss a finished/failed job row (Connections page). Active jobs cannot
+ * be dismissed — they hold the single ingestion slot until they finish or
+ * fail. Admin-only, mirroring workspace deletion.
+ */
+export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const auth = await requireUser(req);
+  if (auth instanceof Response) return auth;
+  if (auth.role !== "admin") {
+    return Response.json({ error: "only company admins can dismiss ingestion jobs" }, { status: 403 });
+  }
+  const { id } = await params;
+  const job = await getJob(id);
+  if (!job || job.company_id !== auth.companyId) {
+    return Response.json({ error: "job not found" }, { status: 404 });
+  }
+  if (isActive(job)) {
+    return Response.json({ error: "job is still running" }, { status: 409 });
+  }
+  await query(`delete from ingestion_jobs where id = $1`, [id]);
+  return Response.json({ deleted: id });
+}

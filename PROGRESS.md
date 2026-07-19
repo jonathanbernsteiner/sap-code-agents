@@ -47,6 +47,31 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~20:55 — **Final IA refinement: Connections replaces Workspaces.**
+  (1) New /connections (nav item "Connections", Plug icon): connect-a-
+  repository form (URL + optional name + caps text) + connected sources list
+  — badges, per-source ingestion status (live INGESTING chip with stage/
+  counters, FAILED with error, READY; "View pipeline →" to /ingest/<job>),
+  Re-ingest (same source+name → replace flow; confirm) and Delete (confirm;
+  CO-03 cascade). Source names link to their workspace; no Open buttons.
+  /api/workspaces gains per-workspace `last_job` + `pending_jobs`
+  (ingestions without a workspace row — fresh or failed attempts, shown with
+  Retry/Dismiss; new admin-only DELETE /api/ingest/jobs/<id>, 409 while
+  active). (2) Workspace header breadcrumb replaced by a WorkspaceSwitcher
+  dropdown (custom panel per the no-native-select rule: all workspaces with
+  EXAMPLE badges, orange check, "Manage connections →"; switching keeps the
+  current tab). (3) App root "/" routes to the user's last-used workspace
+  persisted PER USER: migration 010 `profiles.last_workspace_id` (FK on
+  delete set null), recorded by the /w layout via POST
+  /api/profile/last-workspace, served in GET /api/profile; none → /
+  connections. (4) Chat unchanged. (5) Old /workspaces + /workspaces/new
+  are server redirects to /connections; all links updated (sidebar avatar →
+  "/", ingest page "Back to connections", legacy tab redirects fall back to
+  /connections). Gates: tsc/lint clean · tests 69/69 · build green ·
+  migration 010 applied · API smoke green (last_job per source,
+  pending_jobs correctly surfacing the two CO-01 negative-gate failed jobs
+  with Retry/Dismiss, last-workspace roundtrip 200/404) · **golden 17/17**.
+
 - 2026-07-19 ~20:30 — **Custom workspace names on Connect a source** (user
   request: meaningful names for a better list overview). /workspaces/new
   gains an optional "Workspace name" field (placeholder = URL-derived name,
