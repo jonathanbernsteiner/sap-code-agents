@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Trash2, X } from "lucide-react";
 import Card from "../../../../components/ui/Card";
+import { inputBaseStyle, primaryButtonStyle } from "../../../../components/ui/formStyles";
 import Select from "../../../../components/ui/Select";
 import { useProfile } from "../../../../components/useProfile";
 
@@ -21,17 +22,6 @@ interface Invitation {
   created_at: string;
   expires_at: string;
 }
-
-const inputStyle: React.CSSProperties = {
-  fontSize: 14,
-  padding: "9px 12px",
-  borderRadius: 8,
-  border: "1px solid #E8E2DB",
-  backgroundColor: "#FAF8F5",
-  color: "#1B1817",
-  outline: "none",
-  fontFamily: "inherit",
-};
 
 function RoleBadge({ role }: { role: string }) {
   return (
@@ -159,19 +149,17 @@ export default function CompanyPage() {
 
   if (forbidden) {
     return (
-      <div style={{ padding: 24, maxWidth: 640 }}>
-        <Card>
-          <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Company settings</h2>
-          <p style={{ fontSize: 13, color: "#6E6660" }}>
-            Only company admins can manage members and invitations.
-          </p>
-        </Card>
-      </div>
+      <Card>
+        <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Company settings</h2>
+        <p style={{ fontSize: 13, color: "#6E6660" }}>
+          Only company admins can manage members and invitations.
+        </p>
+      </Card>
     );
   }
 
   return (
-    <div style={{ padding: 24, maxWidth: 640, display: "flex", flexDirection: "column", gap: 16 }}>
+    <>
       <Card>
         <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>
           Members{company ? ` — ${company}` : ""}
@@ -239,7 +227,7 @@ export default function CompanyPage() {
             value={inviteEmail}
             onChange={(e) => setInviteEmail(e.target.value)}
             placeholder="colleague@company.com"
-            style={{ ...inputStyle, flex: 1 }}
+            style={{ ...inputBaseStyle, flex: 1, minWidth: 0 }}
           />
           <Select
             ariaLabel="Role"
@@ -254,19 +242,8 @@ export default function CompanyPage() {
           />
           <button
             type="submit"
-            disabled={inviteBusy}
-            style={{
-              fontSize: 14,
-              fontWeight: 600,
-              padding: "9px 18px",
-              borderRadius: 8,
-              border: "none",
-              cursor: "pointer",
-              backgroundColor: "#F04E0D",
-              color: "#FFFFFF",
-              fontFamily: "inherit",
-              opacity: inviteBusy ? 0.6 : 1,
-            }}
+            disabled={inviteBusy || inviteEmail.trim() === ""}
+            style={primaryButtonStyle(inviteBusy || inviteEmail.trim() === "")}
           >
             {inviteBusy ? "Inviting…" : "Invite"}
           </button>
@@ -324,6 +301,6 @@ export default function CompanyPage() {
           </div>
         )}
       </Card>
-    </div>
+    </>
   );
 }

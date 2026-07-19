@@ -2,39 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Card from "../../../components/ui/Card";
+import {
+  helperStyle,
+  inputStyle,
+  labelStyle,
+  primaryButtonStyle,
+  readOnlyInputStyle,
+} from "../../../components/ui/formStyles";
 import { profileChanged, useProfile } from "../../../components/useProfile";
 import { supabaseBrowser } from "../../../lib/auth/client";
-
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  fontSize: 14,
-  padding: "9px 12px",
-  borderRadius: 8,
-  border: "1px solid #E8E2DB",
-  backgroundColor: "#FAF8F5",
-  color: "#1B1817",
-  outline: "none",
-  fontFamily: "inherit",
-};
-
-const labelStyle: React.CSSProperties = {
-  display: "block",
-  fontSize: 13,
-  color: "#6E6660",
-  marginBottom: 6,
-};
-
-const buttonStyle: React.CSSProperties = {
-  fontSize: 14,
-  fontWeight: 600,
-  padding: "9px 20px",
-  borderRadius: 8,
-  border: "none",
-  cursor: "pointer",
-  backgroundColor: "#F04E0D",
-  color: "#FFFFFF",
-  fontFamily: "inherit",
-};
 
 /** Profile settings (Change Order 03): server-backed, per-account. */
 export default function SettingsPage() {
@@ -51,6 +27,9 @@ export default function SettingsPage() {
   useEffect(() => {
     if (profile.loaded) setName(profile.name);
   }, [profile.loaded, profile.name]);
+
+  const nameDirty = profile.loaded && name.trim() !== profile.name;
+  const pwFilled = currentPassword !== "" && newPassword !== "" && confirmPassword !== "";
 
   async function saveName() {
     const res = await fetch("/api/profile", {
@@ -101,29 +80,32 @@ export default function SettingsPage() {
   }
 
   return (
-    <div style={{ padding: 24, maxWidth: 560, display: "flex", flexDirection: "column", gap: 16 }}>
+    <>
       <Card>
         <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Profile</h2>
         <p style={{ fontSize: 13, color: "#6E6660", marginBottom: 18 }}>
           Your name is shown to colleagues (e.g. on shared company chats).
         </p>
-        <label style={labelStyle}>Display name</label>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="e.g. Joni Bernsteiner"
-          style={{ ...inputStyle, marginBottom: 14 }}
-        />
-        <label style={labelStyle}>Email</label>
-        <input value={profile.email} disabled style={{ ...inputStyle, marginBottom: 14, color: "#6E6660" }} />
-        <label style={labelStyle}>Company</label>
-        <input
-          value={profile.company}
-          disabled
-          style={{ ...inputStyle, marginBottom: 18, color: "#6E6660" }}
-        />
+        <div style={{ marginBottom: 14 }}>
+          <label style={labelStyle}>Display name</label>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Joni Bernsteiner"
+            style={inputStyle}
+          />
+        </div>
+        <div style={{ marginBottom: 14 }}>
+          <label style={labelStyle}>Email</label>
+          <input value={profile.email} disabled style={readOnlyInputStyle} />
+        </div>
+        <div style={{ marginBottom: 18 }}>
+          <label style={labelStyle}>Company</label>
+          <input value={profile.company} disabled style={readOnlyInputStyle} />
+          <p style={helperStyle}>Managed by your company admin.</p>
+        </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <button onClick={saveName} style={buttonStyle}>
+          <button onClick={saveName} disabled={!nameDirty} style={primaryButtonStyle(!nameDirty)}>
             Save
           </button>
           {saved && <span style={{ fontSize: 13, color: "#CC420B" }}>Saved.</span>}
@@ -148,38 +130,48 @@ export default function SettingsPage() {
               {pwMessage.text}
             </div>
           )}
-          <label style={labelStyle}>Current password</label>
-          <input
-            type="password"
-            required
-            autoComplete="current-password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            style={{ ...inputStyle, marginBottom: 14 }}
-          />
-          <label style={labelStyle}>New password</label>
-          <input
-            type="password"
-            required
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            style={{ ...inputStyle, marginBottom: 14 }}
-          />
-          <label style={labelStyle}>Repeat new password</label>
-          <input
-            type="password"
-            required
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            style={{ ...inputStyle, marginBottom: 18 }}
-          />
-          <button type="submit" disabled={pwBusy} style={{ ...buttonStyle, opacity: pwBusy ? 0.6 : 1 }}>
+          <div style={{ marginBottom: 14 }}>
+            <label style={labelStyle}>Current password</label>
+            <input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              style={inputStyle}
+            />
+          </div>
+          <div style={{ marginBottom: 14 }}>
+            <label style={labelStyle}>New password</label>
+            <input
+              type="password"
+              required
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              style={inputStyle}
+            />
+          </div>
+          <div style={{ marginBottom: 18 }}>
+            <label style={labelStyle}>Repeat new password</label>
+            <input
+              type="password"
+              required
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              style={inputStyle}
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={pwBusy || !pwFilled}
+            style={primaryButtonStyle(pwBusy || !pwFilled)}
+          >
             {pwBusy ? "Changing…" : "Change password"}
           </button>
         </form>
       </Card>
-    </div>
+    </>
   );
 }
