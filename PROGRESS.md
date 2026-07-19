@@ -115,7 +115,14 @@ Update this file and the README status table after every phase, then commit + pu
   Part 1+2 and on the final tree) · lint clean · isolated
   `NEXT_DIST_DIR=.next-build npm run build` green · `migrate --status`
   8 applied 0 pending (same Supabase DB serves prod — already migrated).
-  Deploy + prod smoke: see the entry above this one once recorded.
+  **Deployed** (dpl_7QtoWxZu4ozmV3vjFNP6Ltb62M5X →
+  https://sap-code-agents.vercel.app) and prod-smoke-tested:
+  unauthenticated `/` 307→login, `/login` 200, new APIs
+  (/api/overview, /api/report/run) 401; behind login (temp Bearer account,
+  removed after) /api/overview returns grades A:3 B:4 C:5 D:1 + 5 process
+  areas + severity rows (T1 high 2 / medium 7), /api/objects?grade=D →
+  exactly ZGM_LEGACY_MB01_BATCH, /api/report/run GET → latest run stage
+  'done' with SQL tier counts, POST on an example workspace → 403.
 
 - 2026-07-19 ~18:10 — **CO-03 behind-login production verification complete**
   (the open item from ~17:10; done with the E2E fixture account, the user's
