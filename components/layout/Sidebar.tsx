@@ -13,8 +13,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { navItems, type NavItem } from "../../lib/navigation";
+import { PRODUCT_NAME } from "../../lib/config";
+import { useProfile } from "../useProfile";
 
-// Pinned to the sidebar footer (bottom-left), below the main nav.
+// Rendered as the last nav item, directly below Migration Report.
 const settingsItem: NavItem = { key: "settings", label: "Settings", path: "/settings", icon: "Settings" };
 
 // Map the string names in lib/navigation.ts to real lucide icons.
@@ -30,6 +32,11 @@ const iconMap: Record<string, LucideIcon> = {
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const profile = useProfile();
+  // Company avatar: first letter of the company name; product initial if the
+  // name is empty. No letter until the profile has loaded (avoids a flash).
+  const avatarLabel = profile.company.trim() || PRODUCT_NAME;
+  const avatarLetter = profile.loaded ? avatarLabel.charAt(0).toUpperCase() : "";
   const [hoveredItem, setHoveredItem] = useState<string | null>(null);
   const [showTooltip, setShowTooltip] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -103,23 +110,61 @@ export default function Sidebar() {
       style={{ backgroundColor: "#171412", width: 56 }}
       className="fixed top-0 left-0 h-screen flex flex-col z-40"
     >
-      {/* Logo placeholder — swap in the real product mark later */}
-      <div className="flex items-center justify-center" style={{ paddingTop: 12, paddingBottom: 16 }}>
-        <div
+      {/* Company avatar — first letter of the company, links to Overview */}
+      <div
+        className="relative flex items-center justify-center"
+        style={{ paddingTop: 12, paddingBottom: 16 }}
+        onMouseEnter={() => handleMouseEnter("company-avatar")}
+        onMouseLeave={handleMouseLeave}
+      >
+        <Link
+          href="/overview"
+          aria-label={avatarLabel}
           className="rounded-full flex items-center justify-center"
           style={{ width: 32, height: 32, backgroundColor: "#F04E0D" }}
-        />
+        >
+          <span
+            style={{
+              color: "#FFFFFF",
+              fontSize: 15,
+              fontWeight: 600,
+              lineHeight: 1,
+              // Caps sit slightly high in the em box; nudge down to center optically.
+              transform: "translateY(0.5px)",
+            }}
+          >
+            {avatarLetter}
+          </span>
+        </Link>
+
+        <div
+          className="absolute pointer-events-none"
+          style={{
+            left: "calc(100% + 8px)",
+            top: "50%",
+            transform: "translateY(calc(-50% - 2px))",
+            backgroundColor: "#171412",
+            color: "#FFFFFF",
+            fontSize: 13,
+            fontWeight: 500,
+            padding: "6px 12px",
+            borderRadius: 6,
+            boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
+            whiteSpace: "nowrap",
+            opacity: showTooltip === "company-avatar" ? 1 : 0,
+            transition: "opacity 150ms ease",
+            visibility: showTooltip === "company-avatar" ? "visible" : "hidden",
+            zIndex: 50,
+          }}
+        >
+          {avatarLabel}
+        </div>
       </div>
 
-      {/* Nav items */}
+      {/* Nav items — settings is the last entry, right below Migration Report */}
       <nav className="flex-1 flex flex-col items-center" style={{ paddingTop: 4 }}>
-        {navItems.map(renderItem)}
+        {[...navItems, settingsItem].map(renderItem)}
       </nav>
-
-      {/* Footer — settings (profile + company) */}
-      <div className="flex flex-col items-center" style={{ paddingBottom: 8 }}>
-        {renderItem(settingsItem)}
-      </div>
     </aside>
   );
 }

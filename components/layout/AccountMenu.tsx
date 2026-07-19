@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Building2, LogOut, UserRound } from "lucide-react";
+import { LogOut, Settings as SettingsIcon } from "lucide-react";
 import { supabaseBrowser } from "../../lib/auth/client";
 import { useProfile } from "../useProfile";
 
@@ -108,16 +108,11 @@ export default function AccountMenu() {
               {profile.role ? ` · ${profile.role}` : ""}
             </div>
           </div>
+          {/* Single entry — the settings area itself has the section nav. */}
           <Link href="/settings" onClick={() => setOpen(false)} style={itemStyle}>
-            <UserRound size={14} style={{ color: "#6E6660" }} />
-            Profile settings
+            <SettingsIcon size={14} style={{ color: "#6E6660" }} />
+            Settings
           </Link>
-          {profile.role === "admin" && (
-            <Link href="/settings/company" onClick={() => setOpen(false)} style={itemStyle}>
-              <Building2 size={14} style={{ color: "#6E6660" }} />
-              Company settings
-            </Link>
-          )}
           <button onClick={logout} style={{ ...itemStyle, borderTop: "1px solid #E8E2DB" }}>
             <LogOut size={14} style={{ color: "#6E6660" }} />
             Log out
