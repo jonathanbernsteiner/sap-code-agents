@@ -155,7 +155,8 @@ async function llmPass(
   wsId: string,
   objects: DbObject[],
   deterministic: DraftFinding[],
-  log: (s: string) => void
+  log: (s: string) => void,
+  onProgress?: (done: number) => Promise<void>
 ): Promise<DraftFinding[]> {
   const client = new Anthropic();
   const drafts: DraftFinding[] = [];
@@ -248,6 +249,10 @@ ${obj.source.slice(0, LLM_SOURCE_LIMIT)}
       }
       done++;
       if (done % 25 === 0) log(`  llm pass: ${done}/${objects.length}`);
+      // live pipeline counter (CO-06): every few objects + the final one
+      if (onProgress && (done % 5 === 0 || done === objects.length)) {
+        await onProgress(done).catch(() => {});
+      }
     }
   }
   await Promise.all(Array.from({ length: LLM_CONCURRENCY }, worker));
@@ -256,7 +261,7 @@ ${obj.source.slice(0, LLM_SOURCE_LIMIT)}
 
 export async function runReport(
   workspaceName: string,
-  opts: { skipLlm?: boolean; log?: (s: string) => void } = {}
+  opts: { skipLlm?: boolean; log?: (s: string) => void; runId?: string } = {}
 ): Promise<RunReportResult> {
   const log = opts.log ?? console.log;
   const [ws] = await query<{ id: string }>(`select id from workspaces where name = $1`, [workspaceName]);
@@ -267,37 +272,86 @@ export async function runReport(
     [ws.id]
   );
 
-  const [run] = await query<{ id: string }>(
-    `insert into report_runs (workspace_id, llm_pass, objects_analyzed) values ($1, $2, $3) returning id`,
-    [ws.id, !opts.skipLlm, objects.length]
-  );
-
-  const deterministic = await deterministicPass(ws.id, objects);
-  log(`deterministic pass: ${deterministic.length} raw hits from ${RULES.length} rules`);
-
-  let llmDrafts: DraftFinding[] = [];
-  let llmScope = 0;
-  if (!opts.skipLlm) {
-    // LLM scope: every object that touches the database or calls functions/
-    // transactions (others cannot carry the incompatibility classes we
-    // report); small workspaces are swept completely.
-    let scope = objects;
-    if (objects.length > 50) {
-      const withSignals = await query<{ id: string }>(
-        `select distinct o.id from objects o
-         where o.workspace_id = $1 and (
-           exists (select 1 from table_accesses t where t.object_id = o.id)
-           or exists (select 1 from call_edges e where e.caller_id = o.id and e.kind = 'function')
-         )`,
-        [ws.id]
-      );
-      const ids = new Set(withSignals.map((r) => r.id));
-      scope = objects.filter((o) => ids.has(o.id));
-      log(`llm pass scope: ${scope.length}/${objects.length} objects (with DB access or function calls)`);
-    }
-    llmScope = scope.length;
-    llmDrafts = await llmPass(ws.id, scope, deterministic, log);
+  // CO-06: the web trigger pre-creates the run row (stage 'queued') so it can
+  // return the id immediately; the CLI/golden path still creates it here.
+  let run: { id: string };
+  if (opts.runId) {
+    run = { id: opts.runId };
+    await query(
+      `update report_runs set llm_pass = $2, objects_analyzed = $3 where id = $1`,
+      [run.id, !opts.skipLlm, objects.length]
+    );
+  } else {
+    [run] = await query<{ id: string }>(
+      `insert into report_runs (workspace_id, llm_pass, objects_analyzed) values ($1, $2, $3) returning id`,
+      [ws.id, !opts.skipLlm, objects.length]
+    );
   }
+
+  // Pipeline stage + counters (CO-06): persisted job state, polled by the UI.
+  let currentStage = "queued";
+  const setStage = (fields: Record<string, unknown>) => {
+    if (typeof fields.stage === "string" && fields.stage !== "failed") currentStage = fields.stage;
+    const keys = Object.keys(fields);
+    const sets = keys.map((k, i) => `${k} = $${i + 2}`).join(", ");
+    return query(`update report_runs set ${sets} where id = $1`, [run.id, ...keys.map((k) => fields[k])]);
+  };
+
+  try {
+    await setStage({ stage: "analyzing" });
+    const deterministic = await deterministicPass(ws.id, objects);
+    log(`deterministic pass: ${deterministic.length} raw hits from ${RULES.length} rules`);
+
+    let llmDrafts: DraftFinding[] = [];
+    let llmScope = 0;
+    if (!opts.skipLlm) {
+      // LLM scope: every object that touches the database or calls functions/
+      // transactions (others cannot carry the incompatibility classes we
+      // report); small workspaces are swept completely.
+      let scope = objects;
+      if (objects.length > 50) {
+        const withSignals = await query<{ id: string }>(
+          `select distinct o.id from objects o
+           where o.workspace_id = $1 and (
+             exists (select 1 from table_accesses t where t.object_id = o.id)
+             or exists (select 1 from call_edges e where e.caller_id = o.id and e.kind = 'function')
+           )`,
+          [ws.id]
+        );
+        const ids = new Set(withSignals.map((r) => r.id));
+        scope = objects.filter((o) => ids.has(o.id));
+        log(`llm pass scope: ${scope.length}/${objects.length} objects (with DB access or function calls)`);
+      }
+      llmScope = scope.length;
+      await setStage({ analyze_total: scope.length });
+      llmDrafts = await llmPass(ws.id, scope, deterministic, log, (done) =>
+        setStage({ objects_done: done }).then(() => {})
+      );
+    } else {
+      await setStage({ analyze_total: objects.length, objects_done: objects.length });
+    }
+    return await finishReport(ws.id, run, objects, deterministic, llmDrafts, llmScope, setStage);
+  } catch (e) {
+    await setStage({
+      stage: "failed",
+      failed_stage: currentStage,
+      error: String((e as Error).message).slice(0, 500),
+    }).catch(() => {});
+    throw e;
+  }
+}
+
+async function finishReport(
+  wsId: string,
+  run: { id: string },
+  objects: DbObject[],
+  deterministic: DraftFinding[],
+  llmDrafts: DraftFinding[],
+  llmScope: number,
+  setStage: (fields: Record<string, unknown>) => Promise<unknown>
+): Promise<RunReportResult> {
+  const ws = { id: wsId };
+  await setStage({ stage: "validating" });
 
   // --- systemic quality pipeline: A3 dedupe → A1 claim check → A2 suppression ---
   const merged = dedupeFindings([...deterministic, ...llmDrafts]);
@@ -321,6 +375,7 @@ export async function runReport(
   }
 
   // --- single write under this run ---
+  await setStage({ stage: "rendering" });
   await query(`delete from findings where workspace_id = $1`, [ws.id]);
   for (let i = 0; i < merged.length; i += 100) {
     const batch = merged.slice(i, i + 100);
@@ -344,7 +399,7 @@ export async function runReport(
       values
     );
   }
-  await query(`update report_runs set finished_at = now() where id = $1`, [run.id]);
+  await query(`update report_runs set stage = 'done', finished_at = now() where id = $1`, [run.id]);
 
   // --- spot-check: every displayed Tier-1 finding re-validates on its evidence ---
   const tier1 = merged.filter((d) => d.tier === 1 && !d.suppressed);

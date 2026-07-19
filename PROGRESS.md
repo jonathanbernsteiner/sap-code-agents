@@ -47,6 +47,76 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~18:20 — **Change Orders 04/05/06 done** (grades & overview →
+  process areas → pipeline stages; implemented in that order, all gates
+  re-run green after each part).
+  **CO-04:** migration 005 adds seeded `severity` reference data on
+  incompatibility_rules (high = construct removed outright — MB*/XD*/FD32
+  transactions, MB_CREATE_GOODS_MOVEMENT FM, VBOX, EIKP/EIPO; medium =
+  replaced data model with compatibility views) + `object_risk_grades` SQL
+  view (security_invoker; D/C/B/A/null from the latest finished run's
+  persisted findings — failed runs never get finished_at, so grades only
+  ever derive from successful runs). System Overview is the new /overview
+  landing view (header stats, CVD-validated sequential-orange grade bar with
+  click-to-filter, usage coverage w/ SIMULATED badge, category panel with
+  the standing enhancements-risk note, findings-by-severity summary,
+  process coverage, empty state w/ Run-report CTA). Object list/detail get
+  grade badges + "Suggested remediation" (Tier-1 renders the rule's seeded
+  `replacement`; Tier-2 marked "Requires expert review"); report metadata +
+  MD/CSV exports gain the grade-distribution line; search_objects/
+  read_object return migration_risk_grade. README documents the scale.
+  **SQL-verified by hand:** example-manufacturer A:3 B:4 C:5 D:1 (D =
+  ZGM_LEGACY_MB01_BATCH via the removed-MB01 rule; hold-out
+  ZCL_GM_MATNR_COMPAT = B), open-source-abap A:627 B:1 (the CO note said
+  "2 B" from the older 2-Tier-2 run; the current latest run has 1 Tier-2
+  finding → ZCL_ABAPGIT_PERSISTENCE_DB — honestly derived), abap2xlsx
+  Ungraded until a run exists. `npm run golden` extended with the
+  grade-distribution assertion (D=1, C=5 exact from the pinned Tier-1 set;
+  A+B=7 structural since the split depends on the LLM Tier-2 set; hold-out
+  asserted B) — 11/11 green.
+  **CO-05:** migration 006 seeds `table_process_map` (46 tables, 8 process
+  areas, data-as-migration w/ RLS read policy) + `object_process_areas`
+  view (distinct areas via table_accesses join; unmapped tables produce no
+  tag). Chips on object list/detail (click-to-filter), /objects?area= deep
+  link, overview Process-coverage panel, process-area column in report
+  findings (page, MD, CSV), search_objects gains the process_area filter +
+  tags in results. SQL-verified: goods-movement fixtures → Goods Movement /
+  Inventory, pricing report → Pricing/Conditions + Sales, FI fixture →
+  Finance, ZCL_GM_MOVEMENT_SERVICE carries both GM + Material Master;
+  abapGit and abap2xlsx fully untagged (correct — no business tables) and
+  render clean.
+  **CO-06:** migrations 007/008 — ingestion_jobs gains the 'graph' status
+  (emitted between parse and summarize; files_total now set pre-cap-check so
+  cap/no-ABAP failures derive to the Parse stage), report_runs gains
+  stage/objects_done/analyze_total/error/failed_stage. runReport emits
+  queued→analyzing (live n/m every 5 objects)→validating→rendering→done and
+  persists failed_stage+error on failure (finished_at stays null). New
+  POST/GET /api/report/run: web trigger pre-creates the run row, executes
+  the unchanged runReport via after() (maxDuration 300), 403 on example
+  workspaces (read-only demo policy), 409 + stall-recovery on concurrent
+  runs. Shared PipelineStages component (horizontal wrap cards, connector
+  line, pending/pulse/check/fail chips, error under the failing stage)
+  replaces the ingest checklist (5 stages w/ counter details + ready stats
+  row + Open chat / Run report CTAs) and powers the new report-pipeline
+  card (1.5s polling as before; auto-reloads the report on done).
+  **E2E evidence (scripted, real next dev + temp company, then cleaned
+  up):** ajson ingest → statuses cloning→graph→summarizing→ready observed
+  live, 24 files / 13 objects / 114 edges; non-ABAP repo (is-plain-obj) →
+  failed "No ABAP sources found …" derived to Parse; report run POST 202 →
+  analyzing progress 0→5→10→13/13 → done, SQL tier counts 0/0/0 (honest
+  for a JSON lib), all 13 objects graded A by the view afterwards;
+  example-workspace trigger → 403. Browser pass (temp login, dev server):
+  overview sections + grade bar match SQL exactly, grade/process deep
+  links filter the list, D-object detail shows badge + MIGO/BAPI
+  remediation block, report shows grades line + process chips, live
+  pipelines rendered mid-run on both screens (one visual bug found & fixed:
+  Ready card showed running instead of done).
+  **Final sweep:** `npm test` 63/63 · `npm run golden` 11/11 (twice: after
+  Part 1+2 and on the final tree) · lint clean · isolated
+  `NEXT_DIST_DIR=.next-build npm run build` green · `migrate --status`
+  8 applied 0 pending (same Supabase DB serves prod — already migrated).
+  Deploy + prod smoke: see the entry above this one once recorded.
+
 - 2026-07-19 ~18:10 — **CO-03 behind-login production verification complete**
   (the open item from ~17:10; done with the E2E fixture account, the user's
   own "Codeatlas HQ" invite left untouched). Browser (real Chrome on prod):

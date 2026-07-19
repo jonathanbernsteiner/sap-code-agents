@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Card from "../../../components/ui/Card";
+import PipelineStages, { type StageView } from "../../../components/PipelineStages";
 import WorkspacePicker from "../../../components/WorkspacePicker";
 import { useWorkspace } from "../../../components/useWorkspace";
 
@@ -25,9 +26,23 @@ interface Finding {
   process_areas: string[] | null;
 }
 
+interface RunStatus {
+  run: {
+    id: string;
+    stage: "queued" | "analyzing" | "validating" | "rendering" | "done" | "failed";
+    failed_stage: string | null;
+    objects_analyzed: number | null;
+    objects_done: number;
+    analyze_total: number | null;
+    error: string | null;
+  } | null;
+  tiers?: Record<string, number>;
+}
+
 interface ReportData {
   workspace: string;
   source: string;
+  kind: string;
   simulated_usage: boolean;
   has_usage_data: boolean;
   run: { id: string; finished_at: string; objects_analyzed: number | null } | null;
@@ -45,32 +60,102 @@ interface ReportData {
   suppressed?: Finding[];
 }
 
+const ACTIVE_STAGES = ["queued", "analyzing", "validating", "rendering"];
+
 export default function ReportPage() {
   const { workspaces, selected, setSelected } = useWorkspace();
   const [data, setData] = useState<ReportData | null>(null);
+  const [runStatus, setRunStatus] = useState<RunStatus | null>(null);
   const [showTier3, setShowTier3] = useState(false);
   const [showSuppressed, setShowSuppressed] = useState(false);
   const [debug, setDebug] = useState(false);
+  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     setDebug(new URLSearchParams(window.location.search).get("debug") === "1");
   }, []);
 
-  useEffect(() => {
+  const loadReport = useCallback(() => {
     if (!selected) return;
-    setData(null);
     fetch(`/api/report?workspace=${encodeURIComponent(selected)}${debug ? "&debug=1" : ""}`)
       .then((r) => r.json())
       .then(setData);
   }, [selected, debug]);
 
+  const [pollNonce, setPollNonce] = useState(0);
+  const [runError, setRunError] = useState<string | null>(null);
+
+  // CO-06 — poll the latest run's pipeline stage while it is active; when it
+  // finishes, reload the report below it. startRun() bumps pollNonce to
+  // restart this effect after triggering a run.
+  useEffect(() => {
+    if (!selected) return;
+    let stopped = false;
+    let wasActive = false;
+    async function poll() {
+      if (stopped) return;
+      try {
+        const res = await fetch(`/api/report/run?workspace=${encodeURIComponent(selected)}`);
+        const status: RunStatus = await res.json();
+        if (stopped) return;
+        setRunStatus(status);
+        const active = !!status.run && ACTIVE_STAGES.includes(status.run.stage);
+        if (wasActive && status.run?.stage === "done") loadReport();
+        wasActive = active;
+        if (active) pollTimer.current = setTimeout(poll, 1500);
+      } catch {
+        pollTimer.current = setTimeout(poll, 3000);
+      }
+    }
+    poll();
+    return () => {
+      stopped = true;
+      if (pollTimer.current) clearTimeout(pollTimer.current);
+    };
+  }, [selected, loadReport, pollNonce]);
+
+  useEffect(() => {
+    if (!selected) return;
+    setData(null);
+    setRunStatus(null);
+    setRunError(null);
+    loadReport();
+  }, [selected, debug, loadReport]);
+
+  const startRun = async () => {
+    if (!selected) return;
+    setRunError(null);
+    const res = await fetch("/api/report/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ workspace: selected }),
+    });
+    if (res.status === 202 || res.status === 409) {
+      setPollNonce((n) => n + 1); // restart the polling effect
+    } else {
+      const body = await res.json().catch(() => ({}));
+      setRunError(body.error ?? "could not start the report run");
+    }
+  };
+
   const tiered = (t: number) => (data?.findings ?? []).filter((f) => f.tier === t);
+  const runActive = !!runStatus?.run && ACTIVE_STAGES.includes(runStatus.run.stage);
+  const showPipeline = !!runStatus?.run && (runActive || runStatus.run.stage === "failed");
 
   return (
     <div style={{ padding: 24, maxWidth: 1000, display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <WorkspacePicker workspaces={workspaces} selected={selected} onChange={setSelected} />
         <div style={{ display: "flex", gap: 8 }}>
+          {data && data.kind !== "example" && (
+            <button
+              onClick={startRun}
+              disabled={runActive}
+              style={{ fontSize: 13, fontWeight: 600, color: "#FFFFFF", backgroundColor: runActive ? "#A49C95" : "#F04E0D", border: "none", borderRadius: 8, padding: "8px 14px", cursor: runActive ? "default" : "pointer", fontFamily: "inherit" }}
+            >
+              {runActive ? "Report running…" : data.run ? "Re-run report" : "Run migration report"}
+            </button>
+          )}
           <a
             href={`/api/report/export?workspace=${encodeURIComponent(selected)}&format=md`}
             style={{ fontSize: 13, fontWeight: 600, color: "#FFFFFF", backgroundColor: "#F04E0D", borderRadius: 8, padding: "8px 14px", textDecoration: "none" }}
@@ -85,6 +170,28 @@ export default function ReportPage() {
           </a>
         </div>
       </div>
+
+      {runError && (
+        <div style={{ fontSize: 13, color: "#CC420B", backgroundColor: "#FCEDE4", border: "1px solid #F6D9CB", borderRadius: 8, padding: "10px 12px" }}>
+          {runError}
+        </div>
+      )}
+
+      {/* CO-06 — live pipeline while a run is active; a failed run keeps its
+          failing stage + error visible */}
+      {showPipeline && runStatus?.run && (
+        <Card>
+          <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Report pipeline</h3>
+          <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
+            {runStatus.run.stage === "queued"
+              ? "Starting…"
+              : runStatus.run.stage === "failed"
+                ? "The last report run failed."
+                : "Generating the migration report — this page updates live."}
+          </p>
+          <PipelineStages stages={reportStages(runStatus)} />
+        </Card>
+      )}
 
       {!data && <Card><p style={{ fontSize: 14, color: "#A49C95" }}>Loading…</p></Card>}
 
@@ -104,7 +211,12 @@ export default function ReportPage() {
             <div style={{ fontSize: 12, color: "#6E6660", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: "8px 12px", display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "2px 16px" }}>
               <span>Source: <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{data.source}</span></span>
               <span>
-                Generated: {data.run ? String(data.run.finished_at).slice(0, 16).replace("T", " ") : "no report run yet — run `npm run report`"}
+                Generated:{" "}
+                {data.run
+                  ? String(data.run.finished_at).slice(0, 16).replace("T", " ")
+                  : data.kind === "example"
+                    ? "no report run yet — run `npm run report`"
+                    : "no report run yet — use “Run migration report”"}
               </span>
               <span>Report run ID: <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{data.run?.id ?? "n/a"}</span></span>
               <span>Objects analyzed: {data.run?.objects_analyzed ?? data.headline.total_objects} · Parse success: {data.headline.parse_rate}</span>
@@ -201,6 +313,46 @@ export default function ReportPage() {
       )}
     </div>
   );
+}
+
+/** Map the persisted run stage + counters onto the 3 pipeline cards. */
+function reportStages(status: RunStatus): StageView[] {
+  const run = status.run!;
+  const tiers = status.tiers ?? {};
+  const tierTotal = (tiers["1"] ?? 0) + (tiers["2"] ?? 0) + (tiers["3"] ?? 0);
+  const pos = { queued: 0, analyzing: 1, validating: 2, rendering: 3, done: 4, failed: -1 }[run.stage];
+  const failedPos =
+    run.stage === "failed"
+      ? ({ queued: 1, analyzing: 1, validating: 2, rendering: 3 } as Record<string, number>)[run.failed_stage ?? "analyzing"] ?? 1
+      : null;
+
+  const mk = (key: string, title: string, stagePos: number, runningDetail: string, doneDetail: string): StageView => {
+    if (failedPos !== null) {
+      if (stagePos === failedPos) return { key, title, status: "failed", error: run.error ?? "unknown error" };
+      return stagePos < failedPos ? { key, title, status: "done", detail: doneDetail } : { key, title, status: "pending" };
+    }
+    if (pos > stagePos) return { key, title, status: "done", detail: doneDetail };
+    if (pos === stagePos) return { key, title, status: "running", detail: runningDetail };
+    return { key, title, status: "pending" };
+  };
+
+  return [
+    mk(
+      "analyze",
+      "Analyze",
+      1,
+      run.analyze_total != null ? `Analyzing objects… ${run.objects_done} of ${run.analyze_total}` : "Analyzing objects…",
+      run.analyze_total != null ? `${run.analyze_total} objects analyzed` : "analysis complete"
+    ),
+    mk(
+      "validate",
+      "Validate",
+      2,
+      "Running deterministic validators…",
+      tierTotal > 0 ? `Tier 1: ${tiers["1"] ?? 0} · Tier 2: ${tiers["2"] ?? 0}` : "validators complete"
+    ),
+    mk("deliver", "Deliver", 3, "Rendering report…", "report ready below"),
+  ];
 }
 
 function Stat({ label, value, accent }: { label: string; value: number; accent?: boolean }) {

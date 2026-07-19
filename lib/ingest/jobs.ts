@@ -31,7 +31,7 @@ export interface IngestionJob {
   id: string;
   git_url: string;
   workspace_name: string;
-  status: "queued" | "cloning" | "parsing" | "summarizing" | "ready" | "failed";
+  status: "queued" | "cloning" | "parsing" | "graph" | "summarizing" | "ready" | "failed";
   error: string | null;
   files_total: number | null;
   files_parsed: number | null;
@@ -78,7 +78,7 @@ export async function createJob(
   // duplicated
   const [active] = await query<IngestionJob>(
     `select ${JOB_COLUMNS} from ingestion_jobs
-     where git_url = $1 and company_id = $2 and status in ('queued','cloning','parsing','summarizing')
+     where git_url = $1 and company_id = $2 and status in ('queued','cloning','parsing','graph','summarizing')
      order by created_at limit 1`,
     [url, companyId]
   );
@@ -93,7 +93,7 @@ export async function createJob(
 
 /** True when this job could use a worker invocation right now. */
 export function isActive(job: IngestionJob): boolean {
-  return ["queued", "cloning", "parsing", "summarizing"].includes(job.status);
+  return ["queued", "cloning", "parsing", "graph", "summarizing"].includes(job.status);
 }
 
 async function update(jobId: string, fields: Record<string, unknown>): Promise<void> {
@@ -124,7 +124,7 @@ async function claimNext(): Promise<IngestionJob | null> {
      set lease_expires_at = now() + make_interval(secs => $1), updated_at = now()
      where j.id = (
        select id from ingestion_jobs
-       where status in ('queued','cloning','parsing','summarizing')
+       where status in ('queued','cloning','parsing','graph','summarizing')
        order by created_at
        limit 1
        for update skip locked
@@ -145,6 +145,10 @@ async function runIngestPhase(job: IngestionJob): Promise<void> {
     await cloneRepo(job.git_url, dir);
 
     const files = listSourceFiles(dir);
+    // Emit the file count before the cap checks: the fetch stage's done
+    // detail, and it pins cap/no-ABAP failures to the parse stage in the UI
+    // (stage derivation goes by which counters are set).
+    await update(job.id, { status: "parsing", files_total: files.abap.length + files.tabl.length });
     // B2 — size caps, enforced before parsing
     if (files.abap.length > MAX_ABAP_FILES) {
       throw new Error(
@@ -170,7 +174,6 @@ async function runIngestPhase(job: IngestionJob): Promise<void> {
       inputs.push({ path: relative(dir, p), contents });
     }
 
-    await update(job.id, { status: "parsing", files_total: inputs.length });
     const result = extractWorkspace(inputs);
     const parseableAbapFiles = new Set(
       result.objects
@@ -183,6 +186,8 @@ async function runIngestPhase(job: IngestionJob): Promise<void> {
         `No ABAP sources found: only ${parseableAbapFiles.size} ABAP file(s) parsed successfully; at least ${MIN_PARSEABLE_FILES} are required.`
       );
     }
+    // Parse done → graph-building begins (its own visible pipeline stage).
+    await update(job.id, { status: "graph", files_parsed: parseableAbapFiles.size });
 
     // persist — replace this company's previous ingestion of the same name;
     // if another company owns the name (workspaces.name is globally unique),
@@ -208,7 +213,6 @@ async function runIngestPhase(job: IngestionJob): Promise<void> {
 
     await update(job.id, {
       status: planned.length > 0 ? "summarizing" : "ready",
-      files_parsed: parseableAbapFiles.size,
       objects_total: index.byKey.size,
       edges_total: edgeCount,
       summaries_planned: planned.length,
@@ -266,10 +270,10 @@ async function runSummarizeChunk(job: IngestionJob): Promise<void> {
 export async function processChunk(): Promise<IngestionJob | null> {
   const job = await claimNext();
   if (!job) return null;
-  if (job.status === "queued" || job.status === "cloning" || job.status === "parsing") {
-    // 'cloning'/'parsing' here means a previous worker died mid-phase and the
-    // lease expired — restart the phase from the top (it is idempotent:
-    // nothing was persisted)
+  if (job.status === "queued" || job.status === "cloning" || job.status === "parsing" || job.status === "graph") {
+    // 'cloning'/'parsing'/'graph' here means a previous worker died mid-phase
+    // and the lease expired — restart the phase from the top (it is
+    // idempotent: the partial workspace is replaced)
     await runIngestPhase(job);
   } else if (job.status === "summarizing") {
     await runSummarizeChunk(job);
