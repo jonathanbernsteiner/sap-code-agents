@@ -1,9 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  LayoutDashboard,
   MessageSquare,
   Plug,
   Settings,
@@ -13,12 +14,13 @@ import { navItems, type NavItem } from "../../lib/navigation";
 import { PRODUCT_NAME } from "../../lib/config";
 import { useProfile } from "../useProfile";
 
-// Rendered as the last nav item, directly below Migration Report.
+// Rendered as the last nav item (Workspace · Chat · Connections · Settings).
 const settingsItem: NavItem = { key: "settings", label: "Settings", path: "/settings", icon: "Settings" };
 
 // Map the string names in lib/navigation.ts to real lucide icons.
 // Add an icon here whenever you add one to the nav list.
 const iconMap: Record<string, LucideIcon> = {
+  LayoutDashboard,
   MessageSquare,
   Plug,
   Settings,
@@ -27,6 +29,14 @@ const iconMap: Record<string, LucideIcon> = {
 export default function Sidebar() {
   const pathname = usePathname();
   const profile = useProfile();
+  // "Workspace" routes to the last-active workspace's Overview; without one
+  // it routes to Connections (where workspaces are created). Read after
+  // mount (SSR-safe) and re-read on navigation — the /w layout keeps the
+  // stored selection current.
+  const [lastWorkspace, setLastWorkspace] = useState<string | null>(null);
+  useEffect(() => {
+    setLastWorkspace(localStorage.getItem("workspace"));
+  }, [pathname]);
   // Company avatar: first letter of the company name; product initial if the
   // name is empty. No letter until the profile has loaded (avoids a flash).
   const avatarLabel = profile.company.trim() || PRODUCT_NAME;
@@ -48,10 +58,17 @@ export default function Sidebar() {
 
   const renderItem = (item: NavItem) => {
     const Icon = iconMap[item.icon];
-    // An open workspace (/w/…) is its own surface (switcher in its header);
-    // no sidebar item claims it.
+    // "/w" covers every workspace tab route (/w/<name>/…), so the Workspace
+    // item is active whenever a workspace is open; Connections only on
+    // /connections, etc.
     const isActive = pathname === item.path || pathname?.startsWith(item.path + "/");
     const isHovered = hoveredItem === item.key;
+    const href =
+      item.key === "workspace"
+        ? lastWorkspace
+          ? `/w/${encodeURIComponent(lastWorkspace)}/overview`
+          : "/connections"
+        : item.path;
 
     return (
       <div
@@ -62,7 +79,7 @@ export default function Sidebar() {
         onMouseLeave={handleMouseLeave}
       >
         <Link
-          href={item.path}
+          href={href}
           className="flex items-center justify-center"
           style={{
             width: 40,
@@ -79,7 +96,7 @@ export default function Sidebar() {
         <div
           className="absolute top-1/2 pointer-events-none"
           style={{
-            left: "calc(100% + 8px)",
+            left: "calc(100% + 10px)",
             transform: "translateY(-50%)",
             backgroundColor: "#171412",
             color: "#FFFFFF",
@@ -103,8 +120,10 @@ export default function Sidebar() {
 
   return (
     <aside
-      style={{ backgroundColor: "#171412", width: 56 }}
-      className="fixed top-0 left-0 h-screen flex flex-col z-40"
+      // z-60: tooltips render to the right of the icons and must float above
+      // the top bar (z-50) and page content, never clipped or covered.
+      style={{ backgroundColor: "#171412", width: 56, zIndex: 60 }}
+      className="fixed top-0 left-0 h-screen flex flex-col"
     >
       {/* Company avatar — first letter of the company; links home (the smart
           landing resolves to the last-used workspace or Connections) */}
@@ -137,7 +156,7 @@ export default function Sidebar() {
         <div
           className="absolute pointer-events-none"
           style={{
-            left: "calc(100% + 8px)",
+            left: "calc(100% + 10px)",
             top: "50%",
             transform: "translateY(calc(-50% - 2px))",
             backgroundColor: "#171412",
@@ -158,7 +177,7 @@ export default function Sidebar() {
         </div>
       </div>
 
-      {/* Nav items — settings is the last entry, right below Migration Report */}
+      {/* Nav items — Workspace · Chat · Connections · Settings */}
       <nav className="flex-1 flex flex-col items-center" style={{ paddingTop: 4 }}>
         {[...navItems, settingsItem].map(renderItem)}
       </nav>

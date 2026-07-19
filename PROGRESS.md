@@ -47,6 +47,21 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~21:10 — **Navigation orientation fix.** Sidebar order now
+  Workspace (LayoutDashboard icon) · Chat · Connections (Plug) · Settings
+  (pinned). "Workspace" routes to the last-active workspace's Overview
+  (localStorage selection, kept current by the /w layout; → /connections
+  when none) and is active on every /w/… route via its "/w" nav path —
+  Connections is active only on /connections. Connected-source names on
+  /connections now navigate to /w/<name>/overview so the Workspace item
+  takes over without discontinuity. Top bar no longer duplicates the
+  workspace name (name + switcher + badges live only in the workspace
+  header); it shows the section title ("Workspace"/"Connections"/"Chat"/
+  "Settings") from the shared navItems. Sidebar tooltips: aside z-index
+  raised to 60 (above the top bar's 50 — the avatar tooltip used to slide
+  under it) and offset bumped to 10px. Gates: tsc/lint clean · tests 69/69
+  · build green · **golden 17/17**.
+
 - 2026-07-19 ~20:55 — **Final IA refinement: Connections replaces Workspaces.**
   (1) New /connections (nav item "Connections", Plug icon): connect-a-
   repository form (URL + optional name + caps text) + connected sources list

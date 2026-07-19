@@ -328,8 +328,10 @@ function SourceRow({
     <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px", border: "1px solid #E8E2DB", borderRadius: 10, backgroundColor: "#FFFFFF" }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2, flexWrap: "wrap" }}>
+          {/* straight to Overview — the sidebar "Workspace" item takes over,
+              no visual discontinuity */}
           <button
-            onClick={() => router.push(`/w/${encodeURIComponent(w.name)}`)}
+            onClick={() => router.push(`/w/${encodeURIComponent(w.name)}/overview`)}
             style={{ fontSize: 14, fontWeight: 600, color: "#1B1817", background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "JetBrains Mono, monospace" }}
           >
             {w.name}

@@ -9,10 +9,13 @@ export interface NavItem {
 }
 
 export const navItems: NavItem[] = [
-  // Overview/Objects/Report live as tabs inside a workspace (/w/[id]/…, with
-  // the workspace switcher in its header); the global sidebar only carries
-  // the cross-workspace surfaces.
-  { key: "connections", label: "Connections", path: "/connections", icon: "Plug" },
+  // "Workspace" = the analysis surface (/w/[id]/… with Overview | Objects |
+  // Report tabs and the switcher in its header). Its sidebar href is dynamic
+  // (last-active workspace's Overview; Connections when none exists) — see
+  // Sidebar.tsx. The "/w" path makes the generic active-state and top-bar
+  // title rules cover every workspace tab route.
+  { key: "workspace", label: "Workspace", path: "/w", icon: "LayoutDashboard" },
   { key: "chat", label: "Chat", path: "/chat", icon: "MessageSquare" },
+  { key: "connections", label: "Connections", path: "/connections", icon: "Plug" },
   // Settings is the pinned gear in the sidebar footer (see Sidebar.tsx).
 ];

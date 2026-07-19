@@ -18,18 +18,18 @@ export default function TopBar() {
   const pathname = usePathname();
   const router = useRouter();
 
-  // /w/<name>/… routes belong to a workspace — its name is the page title.
+  // /w/<name>/… routes: the name + switcher + badges live in the workspace
+  // header only — the top bar shows the section title ("Workspace"), never
+  // the workspace name. routeWorkspace still scopes the object search.
   const routeWorkspace = pathname?.startsWith("/w/")
     ? decodeURIComponent(pathname.split("/")[2] ?? "")
     : null;
 
-  const pageTitle = routeWorkspace
-    ? routeWorkspace
-    : pathname?.startsWith("/settings")
-      ? "Settings"
-      : navItems.find(
-          (n) => pathname === n.path || pathname?.startsWith(n.path + "/")
-        )?.label ?? PRODUCT_NAME;
+  const pageTitle = pathname?.startsWith("/settings")
+    ? "Settings"
+    : navItems.find(
+        (n) => pathname === n.path || pathname?.startsWith(n.path + "/")
+      )?.label ?? PRODUCT_NAME;
 
   // ---- search ----
   const [query, setQuery] = useState("");
