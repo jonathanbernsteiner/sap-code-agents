@@ -47,6 +47,24 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~16:30 — **Change Order 02 done** (chat UX + persistent sessions).
+  Migration 003 (chat_sessions/chat_messages, cascade deletes); /api/chat now
+  session-aware (first message creates session; traced Haiku auto-title
+  streamed as a follow-up event; >20-message history summarized into a traced
+  context note on the session; assistant turns stored with inline tool-call
+  offsets + durations + agent trace_id); /api/chat/sessions list/get/delete,
+  workspace-scoped (wrong-workspace POST verified 404). UI: chat sidebar
+  (workspace switcher w/ kind badge + SIMULATED label, New chat, per-workspace
+  history w/ inline delete-confirm), centered 760px column, bottom composer,
+  per-workspace example chips, tool calls as inline collapsible rows.
+  Verified: curl round-trip (session→tools w/ durations→title event; reopen
+  restored 4-message transcript; follow-up answered from prior context; delete
+  cascaded 0 orphans), browser pass (chips submit, streaming + tool rows,
+  history auto-title, workspace switch swaps chips/history) — one stale-fetch
+  race found in that pass and fixed (commit d37606a). Tests 54/54, lint clean,
+  build green. Note: CO02 code itself was committed by the follow-on session
+  in c8c904d before Change Order 03 work started.
+
 - 2026-07-19 ~03:00 — UI review + polish pass (user-requested, verified in the
   browser): top-bar search wired (workspace-scoped, ⌘K, keyboard nav, deep-link
   to /objects?focus=…), Settings page (name+company, local), avatar initial +
