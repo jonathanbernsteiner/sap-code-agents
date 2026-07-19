@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Search, Settings as SettingsIcon } from "lucide-react";
 import Link from "next/link";
-import { navItems, bottomNavItems } from "../../lib/navigation";
+import { navItems } from "../../lib/navigation";
+import { PRODUCT_NAME } from "../../lib/config";
 import { useProfile } from "../useProfile";
 import { stripMarkdown } from "../Markdown";
 
@@ -20,9 +21,9 @@ export default function TopBar() {
   const profile = useProfile();
 
   const pageTitle =
-    [...navItems, ...bottomNavItems].find(
+    navItems.find(
       (n) => pathname === n.path || pathname?.startsWith(n.path + "/")
-    )?.label ?? "SAP Code Agents";
+    )?.label ?? PRODUCT_NAME;
 
   // ---- search ----
   const [query, setQuery] = useState("");

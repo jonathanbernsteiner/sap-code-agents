@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import AppShell from "../components/AppShell";
+import { PRODUCT_DESCRIPTION, PRODUCT_NAME } from "../lib/config";
 
 export const metadata: Metadata = {
-  title: "SAP Code Agents",
-  description:
-    "Evidence-tiered analysis of custom ABAP codebases for S/4HANA migration pre-studies",
+  title: PRODUCT_NAME,
+  description: PRODUCT_DESCRIPTION,
 };
 
 export default function RootLayout({

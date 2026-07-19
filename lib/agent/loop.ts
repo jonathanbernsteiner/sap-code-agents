@@ -7,6 +7,7 @@
  * always labeled, diagrams are never written by the model.
  */
 import Anthropic from "@anthropic-ai/sdk";
+import { PRODUCT_NAME } from "../config";
 import { query } from "../db/client";
 import { TOOL_DEFINITIONS, executeTool, resolveWorkspace } from "./tools";
 
@@ -26,8 +27,8 @@ export interface AgentTurn {
   content: string;
 }
 
-function systemPrompt(workspaceName: string, simulatedUsage: boolean): string {
-  return `You are the analysis agent of "SAP Code Agents", answering questions about the ingested custom ABAP workspace "${workspaceName}".
+function systemPrompt(workspaceName: string, simulatedUsage: boolean, contextNote?: string): string {
+  return `You are the analysis agent of "${PRODUCT_NAME}", answering questions about the ingested custom ABAP workspace "${workspaceName}".
 
 Hard rules — never violate:
 1. NO FABRICATION. State only what your tools returned in this conversation. If you did not retrieve it, say you don't know or retrieve it. Never invent object names, tables, code, or behavior.
@@ -38,7 +39,11 @@ Hard rules — never violate:
 6. You have at most ${MAX_TOOL_CALLS} tool calls per question — plan them; prefer search_objects first, then targeted read_object/where_used.
 7. Do not write Mermaid or any diagram syntax; diagrams are computed by the application, not by you.
 
-Answer concisely in Markdown. If the question cannot be answered from this workspace's data, say so plainly.`;
+Answer concisely in Markdown. If the question cannot be answered from this workspace's data, say so plainly.${
+    contextNote
+      ? `\n\nSummary of earlier messages in this conversation (older turns were trimmed from the transcript; treat this as prior context, not as tool-retrieved evidence):\n${contextNote}`
+      : ""
+  }`;
 }
 
 /**
@@ -49,8 +54,12 @@ export async function runAgent(opts: {
   workspaceName: string;
   turns: AgentTurn[];
   onEvent: (e: AgentEvent) => void | Promise<void>;
+  /** Rolling summary of trimmed earlier turns (persistent sessions). */
+  contextNote?: string;
+  /** Receives the id of the trace row written for this run. */
+  onTraceId?: (traceId: number) => void;
 }): Promise<string> {
-  const { workspaceName, turns, onEvent } = opts;
+  const { workspaceName, turns, onEvent, contextNote, onTraceId } = opts;
   const ws = await resolveWorkspace(workspaceName);
   if (!ws) {
     await onEvent({ type: "error", message: `workspace '${workspaceName}' not found` });
@@ -71,7 +80,7 @@ export async function runAgent(opts: {
     const stream = client.messages.stream({
       model: AGENT_MODEL,
       max_tokens: MAX_TOKENS,
-      system: systemPrompt(workspaceName, ws.simulated_usage),
+      system: systemPrompt(workspaceName, ws.simulated_usage, contextNote),
       tools: TOOL_DEFINITIONS,
       messages,
     });
@@ -116,9 +125,10 @@ export async function runAgent(opts: {
   }
 
   try {
-    await query(
+    const traceRows = await query<{ id: string }>(
       `insert into traces (workspace_id, kind, model, input, output, input_tokens, output_tokens, duration_ms)
-       values ($1, 'agent', $2, $3, $4, $5, $6, $7)`,
+       values ($1, 'agent', $2, $3, $4, $5, $6, $7)
+       returning id`,
       [
         ws.id,
         AGENT_MODEL,
@@ -129,6 +139,7 @@ export async function runAgent(opts: {
         Date.now() - started,
       ]
     );
+    if (traceRows[0]) onTraceId?.(Number(traceRows[0].id));
   } catch {
     // tracing must never break the answer path
   }

@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   const rows = await query(
-    `select w.name, w.source, w.simulated_usage, w.seeded_at,
+    `select w.name, w.source, w.kind, w.simulated_usage, w.seeded_at,
             (select count(*) from objects o where o.workspace_id = w.id) as objects,
             (select count(*) from objects o where o.workspace_id = w.id and o.parse_status = 'failed') as parse_failed,
             (select count(*) from call_edges e where e.workspace_id = w.id) as call_edges,

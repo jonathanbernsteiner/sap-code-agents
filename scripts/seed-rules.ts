@@ -13,8 +13,9 @@ async function main() {
   for (const r of rules) {
     await query(
       `insert into incompatibility_rules
-         (id, title, description, sap_note, simplification_item, source_url, detection, replacement, tier1_eligible)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         (id, title, description, sap_note, simplification_item, source_url, detection, replacement,
+          tier1_eligible, source_status, verified_at)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        on conflict (id) do update set
          title = excluded.title,
          description = excluded.description,
@@ -23,7 +24,9 @@ async function main() {
          source_url = excluded.source_url,
          detection = excluded.detection,
          replacement = excluded.replacement,
-         tier1_eligible = excluded.tier1_eligible`,
+         tier1_eligible = excluded.tier1_eligible,
+         source_status = excluded.source_status,
+         verified_at = excluded.verified_at`,
       [
         r.id,
         r.title,
@@ -34,6 +37,11 @@ async function main() {
         JSON.stringify(r.detection),
         r.replacement ?? null,
         r.tier1_eligible,
+        // A6: reports render a note number only when the rule's source was
+        // explicitly web-verified; the verification pass records these fields
+        // in rules.json — absent fields mean unverified.
+        r.source_status === "verified" ? "verified" : "unverified",
+        r.verified_at ?? null,
       ]
     );
   }

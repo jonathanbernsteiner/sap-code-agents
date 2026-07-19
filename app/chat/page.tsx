@@ -1,45 +1,265 @@
 "use client";
 
-import { useRef, useState } from "react";
-import Card from "../../components/ui/Card";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, ChevronRight, Copy, Wrench } from "lucide-react";
 import Markdown from "../../components/Markdown";
-import WorkspacePicker from "../../components/WorkspacePicker";
-import { useWorkspace } from "../../components/useWorkspace";
+import ChatSidebar, { type SessionInfo } from "../../components/chat/ChatSidebar";
+import { useWorkspace, type WorkspaceInfo } from "../../components/useWorkspace";
 
-interface ToolCall {
+// ---------- message model ----------
+
+type Segment =
+  | { type: "text"; text: string }
+  | { type: "tool"; name: string; input: Record<string, unknown>; durationMs: number | null; running: boolean };
+
+interface Msg {
+  role: "user" | "assistant";
+  content: string; // user text, or concatenated assistant text (for copy)
+  segments?: Segment[]; // assistant only
+}
+
+interface StoredToolCall {
   name: string;
   input: Record<string, unknown>;
+  duration_ms: number | null;
+  at: number;
 }
 
-interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-  toolCalls?: ToolCall[];
+/** Rebuild inline segments from stored content + tool-call offsets. */
+function segmentsFromStored(contentMd: string, toolCalls: StoredToolCall[]): Segment[] {
+  const segs: Segment[] = [];
+  let pos = 0;
+  for (const t of [...toolCalls].sort((a, b) => a.at - b.at)) {
+    const at = Math.min(Math.max(t.at, pos), contentMd.length);
+    if (at > pos) segs.push({ type: "text", text: contentMd.slice(pos, at) });
+    segs.push({ type: "tool", name: t.name, input: t.input, durationMs: t.duration_ms, running: false });
+    pos = at;
+  }
+  if (pos < contentMd.length) segs.push({ type: "text", text: contentMd.slice(pos) });
+  return segs;
 }
+
+// ---------- per-workspace example chips ----------
+
+function chipsFor(ws: WorkspaceInfo | undefined): string[] {
+  if (!ws) return [];
+  if (ws.name === "example-manufacturer")
+    return [
+      "Which objects are safe to retire?",
+      "What breaks on S/4HANA?",
+      "What does ZCL_GM_MOVEMENT_SERVICE do?",
+      "Which programs handle goods movements?",
+    ];
+  if (ws.name === "open-source-abap")
+    return [
+      "What does ZCL_ABAPGIT_PERSISTENCE_DB do?",
+      "Which objects access the database directly?",
+      "What breaks on S/4HANA?",
+    ];
+  return ["What are the largest objects?", "What breaks on S/4HANA?", "Show me the dependency hotspots"];
+}
+
+// ---------- tool-call row (inline, collapsible) ----------
+
+function shortArgs(input: Record<string, unknown>): string {
+  return Object.values(input)
+    .map((v) => String(v))
+    .join(", ")
+    .slice(0, 48);
+}
+
+function ToolRow({ seg }: { seg: Extract<Segment, { type: "tool" }> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ margin: "6px 0" }}>
+      <button
+        onClick={() => setOpen((o) => !o)}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          fontSize: 11,
+          fontFamily: "JetBrains Mono, monospace",
+          color: "#6E6660",
+          backgroundColor: "#FAF8F5",
+          border: "1px solid #E8E2DB",
+          borderRadius: 6,
+          padding: "3px 8px",
+          cursor: "pointer",
+          maxWidth: "100%",
+        }}
+      >
+        <ChevronRight
+          size={11}
+          style={{ flexShrink: 0, transform: open ? "rotate(90deg)" : "none", transition: "transform 120ms ease" }}
+        />
+        <Wrench size={11} style={{ flexShrink: 0, color: seg.running ? "#F04E0D" : "#A49C95" }} />
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {seg.name}({shortArgs(seg.input)})
+        </span>
+        <span style={{ color: "#A49C95", flexShrink: 0 }}>
+          {seg.running ? "running…" : seg.durationMs != null ? `${(seg.durationMs / 1000).toFixed(1)}s` : ""}
+        </span>
+      </button>
+      {open && (
+        <pre
+          style={{
+            margin: "4px 0 0",
+            padding: "8px 10px",
+            fontSize: 11,
+            fontFamily: "JetBrains Mono, monospace",
+            color: "#1B1817",
+            backgroundColor: "#FAF8F5",
+            border: "1px solid #E8E2DB",
+            borderRadius: 6,
+            overflowX: "auto",
+          }}
+        >
+          {JSON.stringify(seg.input, null, 2)}
+        </pre>
+      )}
+    </div>
+  );
+}
+
+// ---------- copy button ----------
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      onClick={() => {
+        navigator.clipboard.writeText(text).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        });
+      }}
+      aria-label="Copy message"
+      title="Copy"
+      className="opacity-0 group-hover:opacity-100"
+      style={{
+        border: "none",
+        background: "none",
+        cursor: "pointer",
+        padding: 4,
+        color: copied ? "#F04E0D" : "#A49C95",
+        transition: "opacity 120ms ease",
+      }}
+    >
+      {copied ? <Check size={13} /> : <Copy size={13} />}
+    </button>
+  );
+}
+
+// ---------- page ----------
 
 export default function ChatPage() {
   const { workspaces, selected, setSelected, current } = useWorkspace();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [sessions, setSessions] = useState<SessionInfo[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const deepLinkConsumed = useRef(false);
 
-  async function send() {
-    const question = input.trim();
+  const setSessionUrl = (id: string | null) => {
+    const url = id ? `/chat?session=${id}` : "/chat";
+    window.history.replaceState(null, "", url);
+  };
+
+  const loadSessions = useCallback((workspace: string) => {
+    fetch(`/api/chat/sessions?workspace=${encodeURIComponent(workspace)}`)
+      .then((r) => r.json())
+      .then((d) => setSessions(d.sessions ?? []))
+      .catch(() => setSessions([]));
+  }, []);
+
+  const openSession = useCallback(
+    async (id: string) => {
+      try {
+        const res = await fetch(`/api/chat/sessions/${id}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+        setActiveSessionId(id);
+        setSessionUrl(id);
+        setMessages(
+          (d.messages ?? []).map(
+            (m: { role: "user" | "assistant"; content_md: string; tool_calls: StoredToolCall[] }): Msg =>
+              m.role === "user"
+                ? { role: "user", content: m.content_md }
+                : {
+                    role: "assistant",
+                    content: m.content_md,
+                    segments: segmentsFromStored(m.content_md, m.tool_calls ?? []),
+                  }
+          )
+        );
+        // Deep link into a session of another workspace: follow the session.
+        if (d.session?.workspace && d.session.workspace !== selected) setSelected(d.session.workspace);
+      } catch {
+        setActiveSessionId(null);
+        setSessionUrl(null);
+        setMessages([]);
+      }
+    },
+    [selected, setSelected]
+  );
+
+  // Deep link (?session=...) once; runs before the workspace list settles.
+  useEffect(() => {
+    if (deepLinkConsumed.current) return;
+    deepLinkConsumed.current = true;
+    const id = new URLSearchParams(window.location.search).get("session");
+    if (id) void openSession(id);
+  }, [openSession]);
+
+  // Workspace change → its history; drop an active session from another workspace.
+  useEffect(() => {
+    if (!selected) return;
+    loadSessions(selected);
+  }, [selected, loadSessions]);
+
+  const newChat = () => {
+    setActiveSessionId(null);
+    setSessionUrl(null);
+    setMessages([]);
+  };
+
+  const switchWorkspace = (name: string) => {
+    setSelected(name);
+    newChat();
+  };
+
+  const deleteSession = async (id: string) => {
+    setSessions((prev) => prev.filter((s) => s.id !== id));
+    if (id === activeSessionId) newChat();
+    await fetch(`/api/chat/sessions/${id}`, { method: "DELETE" }).catch(() => {});
+  };
+
+  async function send(text?: string) {
+    const question = (text ?? input).trim();
     if (!question || busy || !selected) return;
     setInput("");
     setBusy(true);
-    const history = [...messages, { role: "user" as const, content: question }];
-    setMessages([...history, { role: "assistant", content: "", toolCalls: [] }]);
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: question },
+      { role: "assistant", content: "", segments: [] },
+    ]);
+
+    const patchAssistant = (fn: (m: Msg) => Msg) =>
+      setMessages((prev) => {
+        const next = [...prev];
+        next[next.length - 1] = fn({ ...next[next.length - 1] });
+        return next;
+      });
 
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          workspace: selected,
-          turns: history.map((m) => ({ role: m.role, content: m.content })),
-        }),
+        body: JSON.stringify({ workspace: selected, sessionId: activeSessionId ?? undefined, message: question }),
       });
       if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
       const reader = res.body.getReader();
@@ -54,141 +274,208 @@ export default function ChatPage() {
         for (const line of lines) {
           if (!line.trim()) continue;
           const event = JSON.parse(line);
-          setMessages((prev) => {
-            const next = [...prev];
-            const last = { ...next[next.length - 1] };
-            if (event.type === "text") last.content += event.delta;
-            if (event.type === "tool_use")
-              last.toolCalls = [...(last.toolCalls ?? []), { name: event.name, input: event.input }];
-            if (event.type === "error") last.content += `\n\n**Error:** ${event.message}`;
-            next[next.length - 1] = last;
-            return next;
-          });
-          scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+
+          if (event.type === "session") {
+            setActiveSessionId(event.id);
+            setSessionUrl(event.id);
+            const now = new Date().toISOString();
+            setSessions((prev) => {
+              const rest = prev.filter((s) => s.id !== event.id);
+              const existing = prev.find((s) => s.id === event.id);
+              return [{ id: event.id, title: existing?.title ?? event.title, updated_at: now }, ...rest];
+            });
+          } else if (event.type === "title") {
+            setSessions((prev) => prev.map((s) => (s.id === event.id ? { ...s, title: event.title } : s)));
+          } else if (event.type === "text") {
+            patchAssistant((m) => {
+              const segs = [...(m.segments ?? [])];
+              const last = segs[segs.length - 1];
+              if (last?.type === "text") segs[segs.length - 1] = { type: "text", text: last.text + event.delta };
+              else segs.push({ type: "text", text: event.delta });
+              return { ...m, content: m.content + event.delta, segments: segs };
+            });
+          } else if (event.type === "tool_use") {
+            patchAssistant((m) => ({
+              ...m,
+              segments: [
+                ...(m.segments ?? []),
+                { type: "tool", name: event.name, input: event.input, durationMs: null, running: true },
+              ],
+            }));
+          } else if (event.type === "tool_result") {
+            patchAssistant((m) => {
+              const segs = [...(m.segments ?? [])];
+              for (let i = segs.length - 1; i >= 0; i--) {
+                const s = segs[i];
+                if (s.type === "tool" && s.running && s.name === event.name) {
+                  segs[i] = { ...s, running: false, durationMs: event.duration_ms ?? null };
+                  break;
+                }
+              }
+              return { ...m, segments: segs };
+            });
+          } else if (event.type === "error") {
+            patchAssistant((m) => ({
+              ...m,
+              content: m.content + `\n\n**Error:** ${event.message}`,
+              segments: [...(m.segments ?? []), { type: "text", text: `\n\n**Error:** ${event.message}` }],
+            }));
+          }
         }
+        scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
       }
     } catch (e) {
-      setMessages((prev) => {
-        const next = [...prev];
-        next[next.length - 1] = {
-          role: "assistant",
-          content: `**Error:** ${(e as Error).message}`,
-        };
-        return next;
-      });
+      patchAssistant((m) => ({
+        ...m,
+        content: `**Error:** ${(e as Error).message}`,
+        segments: [{ type: "text", text: `**Error:** ${(e as Error).message}` }],
+      }));
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <div style={{ padding: 24, maxWidth: 900, display: "flex", flexDirection: "column", height: "calc(100vh - 56px)" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
-        <WorkspacePicker workspaces={workspaces} selected={selected} onChange={setSelected} />
-        {current?.simulated_usage && (
-          <span style={{ fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "2px 8px" }}>
-            SIMULATED USAGE DATA
-          </span>
-        )}
-      </div>
+  const chips = chipsFor(current);
 
-      <div ref={scrollRef} style={{ flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 12, paddingBottom: 12 }}>
-        {messages.length === 0 && (
-          <Card>
-            <p style={{ fontSize: 14, color: "#6E6660", lineHeight: 1.6 }}>
-              Ask about this workspace&apos;s custom ABAP code — what an object does, where it is
-              used, what usage looks like, or what breaks on S/4HANA. The agent answers only from
-              retrieved evidence (max 10 tool calls per question); references it could not resolve
-              are marked <em>[not in workspace]</em>.
-            </p>
-          </Card>
-        )}
-        {messages.map((m, i) => (
-          <div key={i} style={{ alignSelf: m.role === "user" ? "flex-end" : "stretch", maxWidth: m.role === "user" ? "75%" : "100%" }}>
-            {m.role === "user" ? (
-              <div style={{ backgroundColor: "#171412", color: "#FFF", borderRadius: 12, padding: "10px 14px", fontSize: 14 }}>
-                {m.content}
+  return (
+    <div style={{ display: "flex", height: "calc(100vh - 56px)" }}>
+      <ChatSidebar
+        workspaces={workspaces}
+        selected={selected}
+        current={current}
+        onSelectWorkspace={switchWorkspace}
+        sessions={sessions}
+        activeSessionId={activeSessionId}
+        onNewChat={newChat}
+        onOpenSession={openSession}
+        onDeleteSession={deleteSession}
+      />
+
+      {/* Centered conversation column */}
+      <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+        <div ref={scrollRef} style={{ flex: 1, overflowY: "auto" }}>
+          <div style={{ maxWidth: 760, margin: "0 auto", padding: "24px 24px 12px" }}>
+            {messages.length === 0 ? (
+              <div style={{ paddingTop: "18vh", textAlign: "center" }}>
+                <p style={{ fontSize: 14, color: "#6E6660", marginBottom: 24 }}>
+                  Answers come only from retrieved evidence; unresolved references are marked.
+                </p>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
+                  {chips.map((c) => (
+                    <button
+                      key={c}
+                      onClick={() => send(c)}
+                      disabled={busy || !selected}
+                      style={{
+                        fontSize: 13,
+                        color: "#1B1817",
+                        backgroundColor: "#FFFFFF",
+                        border: "1px solid #E8E2DB",
+                        borderRadius: 999,
+                        padding: "8px 14px",
+                        cursor: "pointer",
+                        fontFamily: "inherit",
+                      }}
+                    >
+                      {c}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
-              <Card>
-                {(m.toolCalls ?? []).length > 0 && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
-                    {m.toolCalls!.map((t, j) => (
-                      <span
-                        key={j}
-                        title={JSON.stringify(t.input)}
+              <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+                {messages.map((m, i) =>
+                  m.role === "user" ? (
+                    <div key={i} className="group" style={{ alignSelf: "flex-end", maxWidth: "80%", display: "flex", alignItems: "flex-start", gap: 2 }}>
+                      <CopyButton text={m.content} />
+                      <div
                         style={{
-                          fontSize: 11,
-                          fontFamily: "JetBrains Mono, monospace",
-                          color: "#6E6660",
-                          backgroundColor: "#FAF8F5",
-                          border: "1px solid #E8E2DB",
-                          borderRadius: 6,
-                          padding: "2px 8px",
+                          backgroundColor: "#171412",
+                          color: "#FFF",
+                          borderRadius: 14,
+                          padding: "10px 14px",
+                          fontSize: 14,
+                          whiteSpace: "pre-wrap",
                         }}
                       >
-                        {t.name}({summarizeInput(t.input)})
-                      </span>
-                    ))}
-                  </div>
+                        {m.content}
+                      </div>
+                    </div>
+                  ) : (
+                    <div key={i} className="group" style={{ alignSelf: "stretch" }}>
+                      {(m.segments ?? []).map((seg, j) =>
+                        seg.type === "tool" ? (
+                          <ToolRow key={j} seg={seg} />
+                        ) : (
+                          <Markdown key={j}>{seg.text}</Markdown>
+                        )
+                      )}
+                      {busy && i === messages.length - 1 && !(m.segments ?? []).length && (
+                        <div style={{ fontSize: 14, color: "#A49C95" }}>…</div>
+                      )}
+                      {!(busy && i === messages.length - 1) && m.content && (
+                        <div style={{ marginTop: 2 }}>
+                          <CopyButton text={m.content} />
+                        </div>
+                      )}
+                    </div>
+                  )
                 )}
-                {m.content ? (
-                  <Markdown>{m.content}</Markdown>
-                ) : (
-                  <div style={{ fontSize: 14, color: "#A49C95" }}>
-                    {busy && i === messages.length - 1 ? "…" : ""}
-                  </div>
-                )}
-              </Card>
+              </div>
             )}
           </div>
-        ))}
-      </div>
+        </div>
 
-      <div style={{ display: "flex", gap: 8, paddingTop: 12, borderTop: "1px solid #E8E2DB" }}>
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && send()}
-          placeholder={busy ? "Working…" : "e.g. Which objects are safe to retire?"}
-          disabled={busy}
-          style={{
-            flex: 1,
-            fontSize: 14,
-            padding: "10px 14px",
-            borderRadius: 10,
-            border: "1px solid #E8E2DB",
-            backgroundColor: "#FFFFFF",
-            color: "#1B1817",
-            outline: "none",
-            fontFamily: "inherit",
-          }}
-        />
-        <button
-          onClick={send}
-          disabled={busy || !input.trim()}
-          style={{
-            fontSize: 14,
-            fontWeight: 600,
-            padding: "10px 20px",
-            borderRadius: 10,
-            border: "none",
-            cursor: busy || !input.trim() ? "default" : "pointer",
-            backgroundColor: busy || !input.trim() ? "#E8E2DB" : "#F04E0D",
-            color: busy || !input.trim() ? "#A49C95" : "#FFFFFF",
-            fontFamily: "inherit",
-          }}
-        >
-          Send
-        </button>
+        {/* Composer — fixed at the bottom of the centered column */}
+        <div style={{ maxWidth: 760, width: "100%", margin: "0 auto", padding: "8px 24px 20px" }}>
+          <div
+            style={{
+              display: "flex",
+              gap: 8,
+              padding: 6,
+              borderRadius: 14,
+              border: "1px solid #E8E2DB",
+              backgroundColor: "#FFFFFF",
+              boxShadow: "0 2px 12px rgba(23,20,18,0.06)",
+            }}
+          >
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && send()}
+              placeholder={busy ? "Working…" : "Ask about this workspace's ABAP code…"}
+              disabled={busy}
+              style={{
+                flex: 1,
+                fontSize: 14,
+                padding: "8px 10px",
+                border: "none",
+                backgroundColor: "transparent",
+                color: "#1B1817",
+                outline: "none",
+                fontFamily: "inherit",
+              }}
+            />
+            <button
+              onClick={() => send()}
+              disabled={busy || !input.trim()}
+              style={{
+                fontSize: 14,
+                fontWeight: 600,
+                padding: "8px 18px",
+                borderRadius: 10,
+                border: "none",
+                cursor: busy || !input.trim() ? "default" : "pointer",
+                backgroundColor: busy || !input.trim() ? "#E8E2DB" : "#F04E0D",
+                color: busy || !input.trim() ? "#A49C95" : "#FFFFFF",
+                fontFamily: "inherit",
+              }}
+            >
+              Send
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
-}
-
-function summarizeInput(input: Record<string, unknown>): string {
-  return Object.values(input)
-    .map((v) => String(v))
-    .join(", ")
-    .slice(0, 40);
 }

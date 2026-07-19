@@ -11,7 +11,7 @@ import {
   Settings,
   type LucideIcon,
 } from "lucide-react";
-import { navItems, bottomNavItems, type NavItem } from "../../lib/navigation";
+import { navItems, type NavItem } from "../../lib/navigation";
 
 // Map the string names in lib/navigation.ts to real lucide icons.
 // Add an icon here whenever you add one to the nav list.
@@ -109,9 +109,6 @@ export default function Sidebar() {
       {/* Nav items */}
       <nav className="flex-1 flex flex-col items-center" style={{ paddingTop: 4 }}>
         {navItems.map(renderItem)}
-        <div style={{ flex: 1 }} />
-        {bottomNavItems.map(renderItem)}
-        <div style={{ height: 8 }} />
       </nav>
     </aside>
   );

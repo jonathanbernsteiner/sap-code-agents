@@ -17,6 +17,7 @@ interface Finding {
   evidence: string | null;
   validator: string | null;
   validator_passed: boolean | null;
+  suppression_reason: string | null;
   sap_note: string | null;
   simplification_item: string | null;
   source_url: string | null;
@@ -25,25 +26,41 @@ interface Finding {
 
 interface ReportData {
   workspace: string;
+  source: string;
   simulated_usage: boolean;
   has_usage_data: boolean;
-  headline: { tier1: string; tier2: string; tier3: string; affected_objects: string; total_objects: string; generated_at: string | null };
+  run: { id: string; finished_at: string; objects_analyzed: number | null } | null;
+  headline: {
+    tier1: number;
+    tier2: number;
+    tier3: number;
+    affected_objects: number;
+    total_objects: number;
+    parse_rate: string;
+  };
   findings: Finding[];
-  retirement: { name: string; object_type: string; call_count_24m: string; simulated: boolean; inbound_refs: string }[];
+  retirement: { name: string; object_type: string; call_count_24m: string; last_executed: string | null; simulated: boolean }[];
+  suppressed?: Finding[];
 }
 
 export default function ReportPage() {
   const { workspaces, selected, setSelected } = useWorkspace();
   const [data, setData] = useState<ReportData | null>(null);
   const [showTier3, setShowTier3] = useState(false);
+  const [showSuppressed, setShowSuppressed] = useState(false);
+  const [debug, setDebug] = useState(false);
+
+  useEffect(() => {
+    setDebug(new URLSearchParams(window.location.search).get("debug") === "1");
+  }, []);
 
   useEffect(() => {
     if (!selected) return;
     setData(null);
-    fetch(`/api/report?workspace=${encodeURIComponent(selected)}`)
+    fetch(`/api/report?workspace=${encodeURIComponent(selected)}${debug ? "&debug=1" : ""}`)
       .then((r) => r.json())
       .then(setData);
-  }, [selected]);
+  }, [selected, debug]);
 
   const tiered = (t: number) => (data?.findings ?? []).filter((f) => f.tier === t);
 
@@ -73,17 +90,25 @@ export default function ReportPage() {
         <>
           <Card>
             <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>S/4HANA migration report — {data.workspace}</h2>
-            <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 16 }}>
-              {data.headline.generated_at
-                ? `Generated ${String(data.headline.generated_at).slice(0, 16).replace("T", " ")} by the validator batch job. `
-                : "No report generated yet — run `npm run report`. "}
+            <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
               Headline numbers are Tier 1 + Tier 2 only; Tier 3 observations are collapsed and never counted.
             </p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 16 }}>
               <Stat label="Tier 1 (machine-verified)" value={data.headline.tier1} accent />
               <Stat label="Tier 2 (evidence-linked)" value={data.headline.tier2} />
               <Stat label="Affected objects" value={data.headline.affected_objects} />
               <Stat label="Total objects" value={data.headline.total_objects} />
+            </div>
+            <div style={{ fontSize: 12, color: "#6E6660", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: "8px 12px", display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "2px 16px" }}>
+              <span>Source: <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{data.source}</span></span>
+              <span>
+                Generated: {data.run ? String(data.run.finished_at).slice(0, 16).replace("T", " ") : "no report run yet — run `npm run report`"}
+              </span>
+              <span>Report run ID: <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{data.run?.id ?? "n/a"}</span></span>
+              <span>Objects analyzed: {data.run?.objects_analyzed ?? data.headline.total_objects} · Parse success: {data.headline.parse_rate}</span>
+              <span>
+                Usage data: {!data.has_usage_data ? "none available" : data.simulated_usage ? "present — SIMULATED" : "present"}
+              </span>
             </div>
           </Card>
 
@@ -107,6 +132,22 @@ export default function ReportPage() {
             {showTier3 && <div style={{ marginTop: 12 }}><FindingList findings={tiered(3)} /></div>}
           </Card>
 
+          {debug && data.suppressed && (
+            <Card>
+              <button
+                onClick={() => setShowSuppressed((s) => !s)}
+                style={{ fontSize: 14, fontWeight: 600, background: "none", border: "none", cursor: "pointer", color: "#CC420B", padding: 0, fontFamily: "inherit" }}
+              >
+                {showSuppressed ? "▾" : "▸"} Suppressed findings ({data.suppressed.length}) — DEBUG VIEW, never in reports or exports
+              </button>
+              {showSuppressed && (
+                <div style={{ marginTop: 12 }}>
+                  <FindingList findings={data.suppressed} showSuppression />
+                </div>
+              )}
+            </Card>
+          )}
+
           <Card>
             <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
               Retirement candidates
@@ -120,9 +161,11 @@ export default function ReportPage() {
               Pure SQL: zero calls in 24 months and no inbound references from other objects.
             </p>
             {!data.has_usage_data ? (
-              <p style={{ fontSize: 13, color: "#6E6660" }}>No usage data available for this workspace.</p>
+              <p style={{ fontSize: 13, color: "#6E6660" }}>
+                No usage data is available for this workspace — retirement analysis requires execution statistics.
+              </p>
             ) : data.retirement.length === 0 ? (
-              <p style={{ fontSize: 13, color: "#6E6660" }}>No retirement candidates.</p>
+              <p style={{ fontSize: 13, color: "#6E6660" }}>Usage data present; no objects met the retirement criteria.</p>
             ) : (
               <table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}>
                 <thead>
@@ -130,7 +173,7 @@ export default function ReportPage() {
                     <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Object</th>
                     <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Type</th>
                     <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Calls (24m)</th>
-                    <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Inbound refs</th>
+                    <th style={{ padding: "6px 8px", borderBottom: "1px solid #E8E2DB" }}>Last executed</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -139,7 +182,7 @@ export default function ReportPage() {
                       <td style={{ padding: "6px 8px", fontFamily: "JetBrains Mono, monospace" }}>{r.name}</td>
                       <td style={{ padding: "6px 8px" }}>{r.object_type}</td>
                       <td style={{ padding: "6px 8px" }}>{r.call_count_24m}{r.simulated ? " (simulated)" : ""}</td>
-                      <td style={{ padding: "6px 8px" }}>{r.inbound_refs}</td>
+                      <td style={{ padding: "6px 8px" }}>{r.last_executed ? `${String(r.last_executed).slice(0, 10)}${r.simulated ? " (simulated)" : ""}` : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -152,7 +195,7 @@ export default function ReportPage() {
   );
 }
 
-function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+function Stat({ label, value, accent }: { label: string; value: number; accent?: boolean }) {
   return (
     <div>
       <div style={{ fontSize: 22, fontWeight: 600, color: accent ? "#CC420B" : "#1B1817" }}>{Number(value).toLocaleString("en-US")}</div>
@@ -161,7 +204,7 @@ function Stat({ label, value, accent }: { label: string; value: string; accent?:
   );
 }
 
-function FindingList({ findings }: { findings: Finding[] }) {
+function FindingList({ findings, showSuppression }: { findings: Finding[]; showSuppression?: boolean }) {
   if (findings.length === 0) return <p style={{ fontSize: 13, color: "#6E6660" }}>None.</p>;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -183,10 +226,13 @@ function FindingList({ findings }: { findings: Finding[] }) {
               </>
             )}
           </div>
-          <div style={{ fontSize: 12, color: "#6E6660", marginTop: 2 }}>{f.detail}</div>
+          {showSuppression && f.suppression_reason && (
+            <div style={{ fontSize: 12, color: "#CC420B", marginTop: 2 }}>Suppressed: {f.suppression_reason}</div>
+          )}
+          <div style={{ fontSize: 12, color: "#6E6660", marginTop: 2, whiteSpace: "pre-wrap" }}>{f.detail}</div>
           {f.evidence && (
             <pre style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace", backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 6, padding: 8, marginTop: 6, whiteSpace: "pre-wrap" }}>
-              {f.evidence_file}:{f.evidence_line}  {f.evidence}
+              {f.evidence_file ? `${f.evidence_file}:${f.evidence_line}\n` : ""}{f.evidence}
             </pre>
           )}
           {f.tier === 1 && (

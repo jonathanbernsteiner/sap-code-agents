@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 export interface WorkspaceInfo {
   name: string;
   source: string;
+  kind: "example" | "ingested";
   simulated_usage: boolean;
   objects: string;
   parse_failed: string;
