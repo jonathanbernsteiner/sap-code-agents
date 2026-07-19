@@ -40,9 +40,9 @@ report methodology, tiers) untouched — perf, bug fixes and cleanup only.
 - Ops: the long-running dev server on :3100 was serving a 503 for the (app)
   layout chunk (stale cache, the known gotcha) — restarted clean.
 - Gates: tsc clean · lint clean · unit tests 75/75 · isolated build green
-  (`NEXT_DIST_DIR=.next-build`) · golden deliberately NOT run (would spend
-  Anthropic API credits; report logic untouched except read-path
-  parallelization with identical rows/order). Browser click-path: landing →
+  (`NEXT_DIST_DIR=.next-build`) · **golden 22/22** (run after the fact with
+  user approval — confirms the parallelized getReportData serves identical
+  pinned results). Browser click-path: landing →
   overview → settings (instant Company) → objects (search ×2, findings,
   remediation) → report (exec summary, snapshot 9 T1 / 9 T2, grade bar) →
   rules → connections → chat — zero console errors.
