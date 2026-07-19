@@ -253,11 +253,14 @@ export default function ReportTab() {
               {runActive ? "Report running…" : data.run ? "Re-run report" : "Run migration report"}
             </button>
           )}
+          {/* CO-09 button hierarchy: PDF (steering committee) primary, CSV
+              (the triage worklist) secondary, Markdown last. Server-rendered
+              PDF (lib/report/pdf.ts) downloads directly, no print dialog. */}
           <a
-            href={`/api/report/export?workspace=${encodeURIComponent(selected)}&format=md`}
+            href={`/api/report/export?workspace=${encodeURIComponent(selected)}&format=pdf`}
             style={{ fontSize: 13, fontWeight: 600, color: "#FFFFFF", backgroundColor: "#F04E0D", borderRadius: 8, padding: "8px 14px", textDecoration: "none" }}
           >
-            Export Markdown
+            Export PDF
           </a>
           <a
             href={`/api/report/export?workspace=${encodeURIComponent(selected)}&format=csv`}
@@ -265,13 +268,11 @@ export default function ReportTab() {
           >
             Export CSV
           </a>
-          {/* Server-rendered PDF (lib/report/pdf.ts) — downloads directly,
-              no print dialog. The print CSS stays for manual Cmd+P. */}
           <a
-            href={`/api/report/export?workspace=${encodeURIComponent(selected)}&format=pdf`}
+            href={`/api/report/export?workspace=${encodeURIComponent(selected)}&format=md`}
             style={{ fontSize: 13, fontWeight: 600, color: "#1B1817", backgroundColor: "#FFFFFF", border: "1px solid #E8E2DB", borderRadius: 8, padding: "8px 14px", textDecoration: "none" }}
           >
-            Export PDF
+            Export Markdown
           </a>
         </div>
       </div>

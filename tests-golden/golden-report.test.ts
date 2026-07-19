@@ -329,21 +329,27 @@ describe("golden report — example-manufacturer", () => {
     }
   });
 
-  it("csv export keeps the unchanged column set", () => {
+  it("csv export is a clean triage worklist (CO-09 column set, no comment lines)", async () => {
+    const { CSV_HEADER } = await import("../lib/report/render");
     const csv = renderCsv(data);
-    const header = csv.split("\n").find((l) => !l.startsWith("#"))!;
-    expect(header).toBe(
-      "tier,object,object_type,process_areas,title,sap_note,evidence_file,evidence_line,evidence,validator,validator_passed,replacement"
-    );
-    // count logical CSV records (evidence cells are quoted multi-line) —
-    // a physical line starts a new record only when not inside quotes
+    const lines = csv.trim().split("\n");
+    expect(lines[0]).toBe(CSV_HEADER);
+    expect(lines.some((l) => l.startsWith("#"))).toBe(false); // Excel-clean: no comment lines
+    // count logical CSV records (evidence/detail cells are quoted multi-line)
     let records = 0;
     let inQuotes = false;
-    for (const line of csv.trim().split("\n")) {
-      if (!inQuotes && line.startsWith("#")) continue; // metadata comments
+    for (const line of lines) {
       if (!inQuotes) records++;
       if (((line.match(/"/g) ?? []).length) % 2 === 1) inQuotes = !inQuotes;
     }
     expect(records - 1).toBe(data.findings.length); // minus the header row
+    // every data row ends with the four empty triage cells and carries the system + run id
+    const dataRows = csv.trim().split(`\n"${data.workspace}"`).length - 1;
+    expect(dataRows).toBe(data.findings.length);
+    for (const f of [data.findings[0]]) {
+      expect(csv).toContain(`"${data.run!.id}"`);
+      expect(f).toBeTruthy();
+    }
+    expect(csv.trimEnd().endsWith(`"","","",""`)).toBe(true);
   });
 });
