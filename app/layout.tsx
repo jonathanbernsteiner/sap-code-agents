@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { PRODUCT_DESCRIPTION } from "../lib/config";
+import { PRODUCT_DESCRIPTION, PRODUCT_NAME } from "../lib/config";
 
 export const metadata: Metadata = {
-  title: "SAP Code Agents",
+  title: PRODUCT_NAME,
   description: PRODUCT_DESCRIPTION,
 };
 

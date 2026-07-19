@@ -1,9 +1,8 @@
-# Codeatlas
+# SAP Code Agents
 
 Codebase analysis for SAP ABAP: answers three questions about any ingested custom
 ABAP codebase, with every claim backed by verifiable evidence. (The product name
-is a single constant in `lib/config.ts`; "SAP" is used descriptively only, never
-as the leading brand term.)
+is a single constant in `lib/config.ts`.)
 
 1. **What does our custom code actually do?** — auto-generated documentation per object
 2. **What is still in use?** — usage stats + dependency graph → retirement list

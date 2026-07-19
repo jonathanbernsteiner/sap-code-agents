@@ -1,9 +1,8 @@
 /**
- * Product identity — single source of truth (Change Order 01, A5).
- * "SAP" must never be the leading brand term; descriptive use is fine
- * ("… for SAP ABAP codebases").
+ * Product identity — single source of truth.
+ * Renamed from "Codeatlas" 2026-07-19 (supersedes Change Order 01, A5).
  */
-export const PRODUCT_NAME = "Codeatlas";
+export const PRODUCT_NAME = "SAP Code Agents";
 export const PRODUCT_DESCRIPTION =
   "Evidence-tiered analysis of custom ABAP codebases for SAP S/4HANA migration pre-studies";
 

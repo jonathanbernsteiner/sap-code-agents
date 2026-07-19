@@ -47,6 +47,14 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~20:00 — **Product renamed "Codeatlas" → "SAP Code Agents"** (user
+  decision, supersedes CO-01 A5's "SAP never leads" rule). `PRODUCT_NAME` in
+  `lib/config.ts` flipped (drives tab title, auth wordmark, sidebar fallback,
+  report footer/header, agent prompt), README retitled, ingest tmpdir slug →
+  `sap-code-agents-ingest`. Historical log entries below and live external
+  identifiers (codeatlas-e2e@example.com, github codeatlas-cap-test repo,
+  "Codeatlas HQ" workspace in prod DB) intentionally left unchanged.
+
 - 2026-07-19 ~19:20 — **Two-part restructure: workspace tabs + report
   restructure.**
   **Part A (workspace tabs):** sidebar reduced to Workspaces/Chat/Settings

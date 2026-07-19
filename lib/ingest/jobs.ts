@@ -138,7 +138,7 @@ async function claimNext(): Promise<IngestionJob | null> {
 
 /** clone → caps → parse → persist. Runs in one invocation; no LLM. */
 async function runIngestPhase(job: IngestionJob): Promise<void> {
-  const dir = join(tmpdir(), "codeatlas-ingest", job.id);
+  const dir = join(tmpdir(), "sap-code-agents-ingest", job.id);
   let createdWorkspaceId: string | null = null;
   try {
     await update(job.id, { status: "cloning" });
