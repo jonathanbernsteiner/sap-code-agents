@@ -30,6 +30,39 @@ interface Job {
 
 const num = (v: number | null | undefined) => Number(v ?? 0).toLocaleString("en-US");
 
+/** Progress metric of the current stage, where one is measurable. Cloning and
+ *  graph have no unit counter, so no estimate is shown there. */
+function stageMetric(job: Job): { stage: string; value: number; total: number } | null {
+  if (job.status === "parsing" && job.files_total)
+    return { stage: "parsing", value: job.files_parsed ?? 0, total: job.files_total };
+  if (job.status === "summarizing" && job.summaries_planned)
+    return { stage: "summarizing", value: job.summaries_done, total: job.summaries_planned };
+  return null;
+}
+
+/** Rough time remaining, extrapolated from throughput observed since the
+ *  first sample of the current stage. Null until there is enough movement
+ *  to extrapolate from (≥3s elapsed and visible progress). */
+function useEtaEstimate(job: Job | null): string | null {
+  const anchor = useRef<{ stage: string; value: number; t: number } | null>(null);
+  if (!job) return null;
+  const metric = stageMetric(job);
+  if (!metric) {
+    anchor.current = null;
+    return null;
+  }
+  if (!anchor.current || anchor.current.stage !== metric.stage) {
+    anchor.current = { stage: metric.stage, value: metric.value, t: Date.now() };
+    return null;
+  }
+  const elapsed = (Date.now() - anchor.current.t) / 1000;
+  const done = metric.value - anchor.current.value;
+  if (elapsed < 3 || done <= 0) return null;
+  const remaining = (metric.total - metric.value) / (done / elapsed);
+  if (remaining < 60) return "under a minute";
+  return `about ${Math.round(remaining / 60)} min`;
+}
+
 // 'ready' ranks past the Ready card (pos > stagePos → done): the terminal
 // status renders as a completed stage, not a running one.
 const STAGE_ORDER = { queued: 0, cloning: 1, parsing: 2, graph: 3, summarizing: 4, ready: 6, failed: -1 } as const;
@@ -100,6 +133,7 @@ export default function IngestProgressPage() {
   const [job, setJob] = useState<Job | null>(null);
   const [notFound, setNotFound] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const eta = useEtaEstimate(job);
 
   useEffect(() => {
     let stopped = false;
@@ -137,7 +171,7 @@ export default function IngestProgressPage() {
   };
 
   return (
-    <div style={{ padding: 24, maxWidth: 900 }}>
+    <div style={{ padding: 24, maxWidth: 1120, margin: "0 auto", width: "100%" }}>
       <Card>
         {notFound && <p style={{ fontSize: 13, color: "#CC420B" }}>Ingestion job not found.</p>}
         {!job && !notFound && <p style={{ fontSize: 13, color: "#A49C95" }}>Loading…</p>}
@@ -157,6 +191,12 @@ export default function IngestProgressPage() {
             )}
 
             <PipelineStages stages={buildStages(job)} />
+
+            {eta && (
+              <p style={{ fontSize: 12, color: "#A49C95", marginTop: 10 }}>
+                Estimated time remaining: {eta} — rough estimate from current throughput.
+              </p>
+            )}
 
             {job.status === "ready" && (
               <div style={{ display: "flex", gap: 16, marginTop: 16, fontSize: 13, color: "#6E6660" }}>
