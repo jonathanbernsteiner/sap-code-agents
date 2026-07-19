@@ -89,7 +89,7 @@ export default function OverviewTab() {
                 {String(data.run.finished_at).slice(0, 16).replace("T", " ")}). Click a segment to see the objects.
               </p>
               <GradeBar grades={data.grades} onClick={gotoGrade} />
-              <p style={{ fontSize: 11, color: "#A49C95", marginTop: 12, maxWidth: "72ch" }}>{GRADE_SCALE_EXPLANATION}</p>
+              <p style={{ fontSize: 11, color: "#A49C95", marginTop: 12 }}>{GRADE_SCALE_EXPLANATION}</p>
             </Card>
           ) : (
             <Card>
@@ -143,7 +143,7 @@ export default function OverviewTab() {
                 ))}
               </div>
               {data.header.categories.some((c) => c.category === "enhancement") && (
-                <p style={{ fontSize: 11, color: "#A49C95", marginTop: 10, maxWidth: "72ch" }}>
+                <p style={{ fontSize: 11, color: "#A49C95", marginTop: 10 }}>
                   Enhancements hook into SAP standard code; their anchor points can change or disappear in
                   S/4HANA, so they carry elevated migration risk even without findings.
                 </p>

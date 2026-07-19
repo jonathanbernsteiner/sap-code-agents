@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Card from "../../../../../components/ui/Card";
 import GradeBadge, { type Grade } from "../../../../../components/ui/GradeBadge";
 import Markdown, { stripMarkdown } from "../../../../../components/Markdown";
@@ -68,6 +69,9 @@ export default function ObjectsTab() {
   const [active, setActive] = useState<string | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [focusConsumed, setFocusConsumed] = useState(false);
+  // list pane: full width while browsing, slim once a detail is open,
+  // collapsible to a strip so the detail gets the whole page
+  const [listCollapsed, setListCollapsed] = useState(false);
 
   // reset selection when navigating to a DIFFERENT workspace's objects tab
   // (the page component instance survives the param change)
@@ -79,6 +83,7 @@ export default function ObjectsTab() {
       setFilter("");
       setGradeFilter("");
       setAreaFilter("");
+      setListCollapsed(false);
     }
     if (workspace) prevWorkspace.current = workspace;
   }, [workspace]);
@@ -117,12 +122,41 @@ export default function ObjectsTab() {
 
   return (
     <div style={{ padding: 24, display: "flex", gap: 16, height: "100%", boxSizing: "border-box" }}>
-      <div style={{ width: 420, display: "flex", flexDirection: "column", gap: 12 }}>
+      <div
+        style={{
+          // browsing: comfortable width · detail open: slim (the detail pane
+          // is the main content then) · collapsed: icon strip only
+          width: listCollapsed ? 40 : active ? 320 : 420,
+          flexShrink: 0,
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+          transition: "width 220ms ease",
+        }}
+      >
+        {listCollapsed ? (
+          <button
+            onClick={() => setListCollapsed(false)}
+            title="Show object list"
+            aria-label="Show object list"
+            style={{
+              display: "inline-flex", alignItems: "center", justifyContent: "center",
+              width: 34, height: 34, backgroundColor: "#FFFFFF", color: "#6E6660",
+              border: "1px solid #E8E2DB", borderRadius: 8, cursor: "pointer",
+            }}
+          >
+            <PanelLeftOpen size={16} />
+          </button>
+        ) : (
+          <>
+        <div style={{ display: "flex", gap: 8 }}>
         <input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           placeholder="Filter by name…"
           style={{
+            flex: 1,
+            minWidth: 0,
             fontSize: 13,
             padding: "8px 12px",
             borderRadius: 8,
@@ -132,6 +166,21 @@ export default function ObjectsTab() {
             fontFamily: "inherit",
           }}
         />
+        {active && (
+          <button
+            onClick={() => setListCollapsed(true)}
+            title="Hide object list"
+            aria-label="Hide object list"
+            style={{
+              display: "inline-flex", alignItems: "center", justifyContent: "center",
+              width: 34, height: 34, flexShrink: 0, backgroundColor: "#FFFFFF", color: "#6E6660",
+              border: "1px solid #E8E2DB", borderRadius: 8, cursor: "pointer",
+            }}
+          >
+            <PanelLeftClose size={16} />
+          </button>
+        )}
+        </div>
         {(gradeFilter || areaFilter) && (
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {gradeFilter && (
@@ -186,6 +235,8 @@ export default function ObjectsTab() {
           ))}
           {rows.length === 0 && <div style={{ fontSize: 13, color: "#A49C95", padding: 12 }}>No objects.</div>}
         </div>
+          </>
+        )}
       </div>
 
       <div style={{ flex: 1, overflowY: "auto" }}>

@@ -272,10 +272,10 @@ export default function ReportTab() {
           {data.run && (
             <Card>
               <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Executive summary</h3>
-              <p style={{ fontSize: 14, color: "#1B1817", lineHeight: 1.6, margin: 0, maxWidth: "72ch" }}>
+              <p style={{ fontSize: 14, color: "#1B1817", lineHeight: 1.6, margin: 0 }}>
                 {data.executive_summary}
               </p>
-              <p style={{ fontSize: 11, color: "#A49C95", marginTop: 10, marginBottom: 0, maxWidth: "72ch" }}>
+              <p style={{ fontSize: 11, color: "#A49C95", marginTop: 10, marginBottom: 0 }}>
                 Generated prose (traced LLM call) — every number is injected from SQL and checked against
                 the run snapshot; a summary that invents numbers is rejected and replaced deterministically.
               </p>
@@ -291,7 +291,7 @@ export default function ReportTab() {
                   run {data.run.id.slice(0, 8)} · {String(data.run.finished_at).slice(0, 16).replace("T", " ")}
                 </span>
               </div>
-              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 14, maxWidth: "72ch" }}>
+              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 14 }}>
                 Frozen when this run finished — every number computed by SQL; Tier 3 never counted.
                 Source:{" "}
                 {isRepoUrl(data.source) ? (

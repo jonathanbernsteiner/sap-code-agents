@@ -86,23 +86,26 @@ export default function SettingsPage() {
         <p style={{ fontSize: 13, color: "#6E6660", marginBottom: 18 }}>
           Your name is shown to colleagues (e.g. on shared company chats).
         </p>
-        <div style={{ marginBottom: 14 }}>
-          <label style={labelStyle}>Display name</label>
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Joni Bernsteiner"
-            style={inputStyle}
-          />
-        </div>
-        <div style={{ marginBottom: 14 }}>
-          <label style={labelStyle}>Email</label>
-          <input value={profile.email} disabled style={readOnlyInputStyle} />
-        </div>
-        <div style={{ marginBottom: 18 }}>
-          <label style={labelStyle}>Company</label>
-          <input value={profile.company} disabled style={readOnlyInputStyle} />
-          <p style={helperStyle}>Managed by your company admin.</p>
+        {/* fields side by side — the card spans the full pane */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14, marginBottom: 18 }}>
+          <div>
+            <label style={labelStyle}>Display name</label>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Joni Bernsteiner"
+              style={inputStyle}
+            />
+          </div>
+          <div>
+            <label style={labelStyle}>Email</label>
+            <input value={profile.email} disabled style={readOnlyInputStyle} />
+          </div>
+          <div>
+            <label style={labelStyle}>Company</label>
+            <input value={profile.company} disabled style={readOnlyInputStyle} />
+            <p style={helperStyle}>Managed by your company admin.</p>
+          </div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <button onClick={saveName} disabled={!nameDirty} style={primaryButtonStyle(!nameDirty)}>
@@ -130,38 +133,40 @@ export default function SettingsPage() {
               {pwMessage.text}
             </div>
           )}
-          <div style={{ marginBottom: 14 }}>
-            <label style={labelStyle}>Current password</label>
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              style={inputStyle}
-            />
-          </div>
-          <div style={{ marginBottom: 14 }}>
-            <label style={labelStyle}>New password</label>
-            <input
-              type="password"
-              required
-              autoComplete="new-password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              style={inputStyle}
-            />
-          </div>
-          <div style={{ marginBottom: 18 }}>
-            <label style={labelStyle}>Repeat new password</label>
-            <input
-              type="password"
-              required
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              style={inputStyle}
-            />
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 14, marginBottom: 18 }}>
+            <div>
+              <label style={labelStyle}>Current password</label>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label style={labelStyle}>New password</label>
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
+            <div>
+              <label style={labelStyle}>Repeat new password</label>
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                style={inputStyle}
+              />
+            </div>
           </div>
           <button
             type="submit"

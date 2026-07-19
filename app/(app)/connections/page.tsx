@@ -144,8 +144,8 @@ export default function ConnectionsPage() {
             ))}
           </div>
         )}
-        {/* connected sources as a 2-up tile grid (1-up when narrow) */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(400px, 100%), 1fr))", gap: 12 }}>
+        {/* connected sources as full-width bars, one per system */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {(workspaces ?? []).map((w) => (
             <SourceCard key={w.name} w={w} onReingest={startIngest} onDelete={remove} />
           ))}
@@ -516,12 +516,10 @@ function SourceCard({
           {isRepoUrl(w.source) ? repoDisplayName(w.source) : w.source} · ingested {String(w.seeded_at).slice(0, 10)}
         </div>
       )}
-      {/* stats on two short lines: size, then analysis state */}
+      {/* single stats line — the bar spans the page, width is ample */}
       <div style={{ fontSize: 12, color: "#6E6660", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {Number(w.objects).toLocaleString("en-US")} objects · {Number(w.call_edges).toLocaleString("en-US")} call edges
-      </div>
-      <div style={{ fontSize: 12, color: "#6E6660", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {findings > 0 ? `${findings.toLocaleString("en-US")} findings (T1+T2)` : "no report run yet"}
+        {findings > 0 ? ` · ${findings.toLocaleString("en-US")} findings (T1+T2)` : " · no report run yet"}
         {Number(w.usage_rows) > 0 ? ` · usage data${w.simulated_usage ? " (simulated)" : ""}` : " · no usage data"}
       </div>
       {w.last_job?.status === "failed" && w.last_job.error && (

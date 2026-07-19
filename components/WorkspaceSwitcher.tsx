@@ -39,28 +39,30 @@ export default function WorkspaceSwitcher({
   }, []);
 
   return (
-    <div ref={boxRef} style={{ position: "relative", display: "inline-block", maxWidth: "100%" }}>
+    <div ref={boxRef} style={{ position: "relative", display: "block", width: "100%" }}>
+      {/* select-style trigger — fills its container (the 240px system rail) */}
       <button
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="listbox"
         aria-expanded={open}
         style={{
-          display: "inline-flex", alignItems: "center", gap: 6, maxWidth: "100%",
-          fontSize: 17, fontWeight: 600, color: "#1B1817",
+          display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, width: "100%",
+          fontSize: 13, fontWeight: 600, color: "#1B1817",
           fontFamily: "JetBrains Mono, monospace",
-          background: "none", border: "none", padding: "2px 4px", margin: "-2px -4px",
-          borderRadius: 8, cursor: "pointer",
+          backgroundColor: "#FFFFFF", border: `1px solid ${open ? "#F04E0D" : "#E8E2DB"}`,
+          padding: "8px 10px", borderRadius: 8, cursor: "pointer",
+          transition: "border-color 120ms ease",
         }}
       >
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{current}</span>
-        <ChevronDown size={16} style={{ color: "#A49C95", flexShrink: 0, transform: open ? "rotate(180deg)" : "none", transition: "transform 120ms ease" }} />
+        <ChevronDown size={15} style={{ color: "#A49C95", flexShrink: 0, transform: open ? "rotate(180deg)" : "none", transition: "transform 120ms ease" }} />
       </button>
 
       {open && (
         <div
           role="listbox"
           style={{
-            position: "absolute", top: "calc(100% + 6px)", left: 0, minWidth: 280, zIndex: 60,
+            position: "absolute", top: "calc(100% + 6px)", left: 0, right: 0, zIndex: 60,
             backgroundColor: "#FFFFFF", border: "1px solid #E8E2DB", borderRadius: 10,
             boxShadow: "0 8px 24px rgba(23,20,18,0.12)", overflow: "hidden", padding: "6px 0",
           }}

@@ -14,7 +14,6 @@ import { Boxes, FileText, LayoutDashboard } from "lucide-react";
 import WorkspaceSwitcher from "../../../../components/WorkspaceSwitcher";
 import { SidebarItem } from "../../../../components/layout/SectionSidebar";
 import { useWorkspace } from "../../../../components/useWorkspace";
-import { isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../lib/source-links";
 
 const TABS = [
   { key: "overview", label: "Overview", icon: <LayoutDashboard size={16} /> },
@@ -74,7 +73,8 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
           System
         </div>
         <div style={{ padding: "0 16px 14px" }}>
-          {/* Workspace name doubles as the switcher (keeps the current section) */}
+          {/* System switcher — compact select-style control that fills the
+              rail width; badges/provenance live on Connections, not here */}
           <WorkspaceSwitcher
             current={name}
             workspaces={workspaces}
@@ -83,24 +83,6 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
               router.push(`/w/${encodeURIComponent(target)}/${tab}`);
             }}
           />
-          {/* badges + source provenance, stacked under the switcher */}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6, marginTop: 8 }}>
-            {info?.kind === "example" && <HeaderBadge tone="accent">EXAMPLE</HeaderBadge>}
-            {info?.simulated_usage && <HeaderBadge tone="accent">SIMULATED USAGE DATA</HeaderBadge>}
-            {info &&
-              (info.kind === "ingested" && isRepoUrl(info.source) ? (
-                <a
-                  href={repoBaseUrl(info.source)}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{ fontSize: 12, color: "#6E6660", textDecoration: "none", borderBottom: "1px dotted #A49C95", whiteSpace: "nowrap" }}
-                >
-                  {repoDisplayName(info.source)} ↗
-                </a>
-              ) : (
-                <span style={{ fontSize: 12, color: "#A49C95", whiteSpace: "nowrap" }}>Source: fixtures</span>
-              ))}
-          </div>
         </div>
         <div className="flex flex-col gap-0.5 px-2 pt-1" style={{ borderTop: "1px solid #E8E2DB", paddingTop: 10 }}>
           {TABS.map((t) => {
@@ -127,19 +109,5 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
         )}
       </div>
     </div>
-  );
-}
-
-function HeaderBadge({ children, tone }: { children: React.ReactNode; tone: "accent" | "muted" }) {
-  return (
-    <span
-      style={{
-        fontSize: 11, fontWeight: 600, borderRadius: 6, padding: "2px 8px", whiteSpace: "nowrap",
-        color: tone === "accent" ? "#CC420B" : "#6E6660",
-        backgroundColor: tone === "accent" ? "#FCEDE4" : "#F0EDE8",
-      }}
-    >
-      {children}
-    </span>
   );
 }

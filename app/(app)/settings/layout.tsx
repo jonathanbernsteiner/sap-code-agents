@@ -24,9 +24,9 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
   return (
     <div className="flex" style={{ backgroundColor: "#F6F4F1", minHeight: "calc(100vh - 56px)" }}>
       <SectionSidebar heading="Settings" items={items} activeKey={activeKey} />
-      {/* Shared content container: every settings page gets the same width + padding. */}
+      {/* Shared content container: full pane width, same padding everywhere. */}
       <div className="flex-1 overflow-y-auto" style={{ padding: 32 }}>
-        <div style={{ maxWidth: 640, display: "flex", flexDirection: "column", gap: 16 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {children}
         </div>
       </div>

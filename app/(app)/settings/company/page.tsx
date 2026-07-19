@@ -159,148 +159,186 @@ export default function CompanyPage() {
   }
 
   return (
-    <>
-      <Card>
-        <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>
-          Members{company ? ` — ${company}` : ""}
-        </h2>
-        <p style={{ fontSize: 13, color: "#6E6660", marginBottom: 14 }}>
-          Removing a member revokes their access; their past chats stay with the company.
-        </p>
-        {members.map((m) => (
-          <div
-            key={m.user_id}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              padding: "8px 0",
-              borderTop: "1px solid #F3EFEA",
-            }}
-          >
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13, fontWeight: 600, color: "#1B1817" }}>
-                {m.display_name || m.email.split("@")[0]}
-              </div>
-              <div style={{ fontSize: 12, color: "#6E6660" }}>{m.email}</div>
-            </div>
-            <RoleBadge role={m.role} />
-            {m.email.toLowerCase() !== profile.email.toLowerCase() &&
-              (confirmRemove === m.user_id ? (
-                <span style={{ display: "flex", gap: 2 }}>
-                  <button
-                    onClick={() => removeMember(m.user_id)}
-                    aria-label="Confirm removal"
-                    title="Remove member"
-                    style={{ border: "none", background: "none", cursor: "pointer", padding: 4, color: "#CC420B" }}
-                  >
-                    <Check size={14} />
-                  </button>
-                  <button
-                    onClick={() => setConfirmRemove(null)}
-                    aria-label="Cancel removal"
-                    style={{ border: "none", background: "none", cursor: "pointer", padding: 4, color: "#6E6660" }}
-                  >
-                    <X size={14} />
-                  </button>
-                </span>
-              ) : (
-                <button
-                  onClick={() => setConfirmRemove(m.user_id)}
-                  aria-label={`Remove ${m.email}`}
-                  title="Remove member"
-                  style={{ border: "none", background: "none", cursor: "pointer", padding: 4, color: "#A49C95" }}
-                >
-                  <Trash2 size={14} />
-                </button>
-              ))}
-          </div>
-        ))}
-      </Card>
+    <Card>
+      <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>
+        Members{company ? ` — ${company}` : ""}
+      </h2>
+      <p style={{ fontSize: 13, color: "#6E6660", marginBottom: 16 }}>
+        Removing a member revokes their access; their past chats stay with the company.
+      </p>
 
-      <Card>
-        <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 14 }}>Invite someone</h2>
-        <form onSubmit={invite} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-          <input
-            type="email"
-            required
-            value={inviteEmail}
-            onChange={(e) => setInviteEmail(e.target.value)}
-            placeholder="colleague@company.com"
-            style={{ ...inputBaseStyle, flex: 1, minWidth: 0 }}
-          />
-          <Select
-            ariaLabel="Role"
-            value={inviteRole}
-            onChange={(v) => setInviteRole(v as "member" | "admin")}
-            options={[
-              { value: "member", label: "Member" },
-              { value: "admin", label: "Admin" },
-            ]}
-            width={110}
-            triggerStyle={{ fontSize: 14, padding: "8px 12px" }}
-          />
-          <button
-            type="submit"
-            disabled={inviteBusy || inviteEmail.trim() === ""}
-            style={primaryButtonStyle(inviteBusy || inviteEmail.trim() === "")}
-          >
-            {inviteBusy ? "Inviting…" : "Invite"}
-          </button>
-        </form>
-        {inviteResult && (
-          <div
-            style={{
-              fontSize: 13,
-              color: inviteResult.ok ? "#1B1817" : "#CC420B",
-              backgroundColor: inviteResult.ok ? "#F3EFEA" : "#FCEDE4",
-              borderRadius: 8,
-              padding: "10px 12px",
-              display: "flex",
-              flexDirection: "column",
-              gap: 8,
-              alignItems: "flex-start",
-            }}
-          >
-            {inviteResult.text}
-            {inviteResult.url && <CopyLink url={inviteResult.url} />}
-          </div>
-        )}
+      {/* invite first, the member table underneath */}
+      <form onSubmit={invite} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+        <input
+          type="email"
+          required
+          value={inviteEmail}
+          onChange={(e) => setInviteEmail(e.target.value)}
+          placeholder="colleague@company.com"
+          style={{ ...inputBaseStyle, flex: "0 1 400px", minWidth: 220 }}
+        />
+        <Select
+          ariaLabel="Role"
+          value={inviteRole}
+          onChange={(v) => setInviteRole(v as "member" | "admin")}
+          options={[
+            { value: "member", label: "Member" },
+            { value: "admin", label: "Admin" },
+          ]}
+          width={110}
+          triggerStyle={{ fontSize: 14, padding: "8px 12px" }}
+        />
+        <button
+          type="submit"
+          disabled={inviteBusy || inviteEmail.trim() === ""}
+          style={primaryButtonStyle(inviteBusy || inviteEmail.trim() === "")}
+        >
+          {inviteBusy ? "Inviting…" : "Invite"}
+        </button>
+      </form>
+      {inviteResult && (
+        <div
+          style={{
+            fontSize: 13,
+            color: inviteResult.ok ? "#1B1817" : "#CC420B",
+            backgroundColor: inviteResult.ok ? "#F3EFEA" : "#FCEDE4",
+            borderRadius: 8,
+            padding: "10px 12px",
+            marginBottom: 12,
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+            alignItems: "flex-start",
+          }}
+        >
+          {inviteResult.text}
+          {inviteResult.url && <CopyLink url={inviteResult.url} />}
+        </div>
+      )}
 
-        {invitations.length > 0 && (
-          <div style={{ marginTop: 14 }}>
-            <h3 style={{ fontSize: 13, fontWeight: 600, color: "#6E6660", marginBottom: 6 }}>
-              Pending invitations
-            </h3>
-            {invitations.map((inv) => (
-              <div
-                key={inv.id}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  padding: "7px 0",
-                  borderTop: "1px solid #F3EFEA",
-                }}
-              >
-                <div style={{ flex: 1, fontSize: 13, color: "#1B1817" }}>{inv.email}</div>
-                <RoleBadge role={inv.role} />
-                <span style={{ fontSize: 11, color: "#A49C95" }}>
-                  expires {new Date(inv.expires_at).toLocaleDateString()}
-                </span>
-                <button
-                  onClick={() => revokeInvitation(inv.id)}
-                  aria-label={`Revoke invitation for ${inv.email}`}
-                  title="Revoke invitation"
-                  style={{ border: "none", background: "none", cursor: "pointer", padding: 4, color: "#A49C95" }}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
+      <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 6 }}>
+        <thead>
+          <tr>
+            {["Name", "Email", "Role", "Joined", ""].map((h, i) => (
+              <th key={i} style={thStyle}>
+                {h}
+              </th>
             ))}
-          </div>
-        )}
-      </Card>
-    </>
+          </tr>
+        </thead>
+        <tbody>
+          {members.map((m) => {
+            const isSelf = m.email.toLowerCase() === profile.email.toLowerCase();
+            return (
+              <tr key={m.user_id}>
+                <td style={{ ...tdStyle, fontWeight: 600, color: "#1B1817" }}>
+                  {m.display_name || m.email.split("@")[0]}
+                  {isSelf && <span style={{ fontWeight: 400, color: "#A49C95" }}> (you)</span>}
+                </td>
+                <td style={tdStyle}>{m.email}</td>
+                <td style={tdStyle}>
+                  <RoleBadge role={m.role} />
+                </td>
+                <td style={{ ...tdStyle, color: "#A49C95" }}>
+                  {new Date(m.created_at).toLocaleDateString()}
+                </td>
+                <td style={{ ...tdStyle, textAlign: "right", whiteSpace: "nowrap" }}>
+                  {!isSelf &&
+                    (confirmRemove === m.user_id ? (
+                      <span style={{ display: "inline-flex", gap: 2 }}>
+                        <button
+                          onClick={() => removeMember(m.user_id)}
+                          aria-label="Confirm removal"
+                          title="Remove member"
+                          style={{ border: "none", background: "none", cursor: "pointer", padding: 4, color: "#CC420B" }}
+                        >
+                          <Check size={14} />
+                        </button>
+                        <button
+                          onClick={() => setConfirmRemove(null)}
+                          aria-label="Cancel removal"
+                          style={{ border: "none", background: "none", cursor: "pointer", padding: 4, color: "#6E6660" }}
+                        >
+                          <X size={14} />
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmRemove(m.user_id)}
+                        aria-label={`Remove ${m.email}`}
+                        title="Remove member"
+                        style={{ border: "none", background: "none", cursor: "pointer", padding: 4, color: "#A49C95" }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    ))}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      {invitations.length > 0 && (
+        <div style={{ marginTop: 20 }}>
+          <h3 style={{ fontSize: 13, fontWeight: 600, color: "#6E6660", marginBottom: 4 }}>
+            Pending invitations
+          </h3>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr>
+                {["Email", "Role", "Expires", ""].map((h, i) => (
+                  <th key={i} style={thStyle}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {invitations.map((inv) => (
+                <tr key={inv.id}>
+                  <td style={{ ...tdStyle, color: "#1B1817" }}>{inv.email}</td>
+                  <td style={tdStyle}>
+                    <RoleBadge role={inv.role} />
+                  </td>
+                  <td style={{ ...tdStyle, color: "#A49C95" }}>
+                    {new Date(inv.expires_at).toLocaleDateString()}
+                  </td>
+                  <td style={{ ...tdStyle, textAlign: "right" }}>
+                    <button
+                      onClick={() => revokeInvitation(inv.id)}
+                      aria-label={`Revoke invitation for ${inv.email}`}
+                      title="Revoke invitation"
+                      style={{ border: "none", background: "none", cursor: "pointer", padding: 4, color: "#A49C95" }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
   );
 }
+
+const thStyle: React.CSSProperties = {
+  textAlign: "left",
+  fontSize: 11,
+  fontWeight: 600,
+  textTransform: "uppercase",
+  letterSpacing: 0.5,
+  color: "#A49C95",
+  padding: "8px 12px 8px 0",
+  borderBottom: "1px solid #E8E2DB",
+};
+
+const tdStyle: React.CSSProperties = {
+  fontSize: 13,
+  color: "#6E6660",
+  padding: "10px 12px 10px 0",
+  borderBottom: "1px solid #F3EFEA",
+  verticalAlign: "middle",
+};
