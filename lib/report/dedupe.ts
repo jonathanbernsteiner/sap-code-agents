@@ -99,25 +99,35 @@ export function mergeRootCauses(findings: DraftFinding[]): DraftFinding[] {
   const out: DraftFinding[] = [];
   const perObject = new Map<string, { f: DraftFinding; tokens: string[] }[]>();
   for (const f of findings) {
-    const tokens = f.tier === 2 && f.ruleId === null ? supportedTokens(f.title, f.evidence) : null;
-    if (!tokens) {
+    if (f.tier !== 2 || f.ruleId !== null) {
       out.push(f);
       continue;
     }
+    // tokenless titles (no specific identifier/length claimed) still join the
+    // pool — the adjacency edge below can merge them with their code block
+    const tokens = supportedTokens(f.title, f.evidence) ?? [];
     const list = perObject.get(f.objectId) ?? [];
     list.push({ f, tokens });
     perObject.set(f.objectId, list);
   }
 
   for (const members of perObject.values()) {
-    // transitive grouping: findings sharing any demonstrated token are one cause
+    // transitive grouping: one cause = shared demonstrated token, OR citations
+    // of the same code block (same file, lines within ±3)
     const parent = members.map((_, i) => i);
     const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
     for (let i = 0; i < members.length; i++) {
       for (let j = i + 1; j < members.length; j++) {
-        if (members[i].tokens.some((t) => members[j].tokens.includes(t))) {
-          parent[find(i)] = find(j);
-        }
+        const a = members[i];
+        const b = members[j];
+        const sharedToken = a.tokens.some((t) => b.tokens.includes(t));
+        const adjacent =
+          a.f.file !== null &&
+          a.f.file === b.f.file &&
+          a.f.line !== null &&
+          b.f.line !== null &&
+          Math.abs(a.f.line - b.f.line) <= 3;
+        if (sharedToken || adjacent) parent[find(i)] = find(j);
       }
     }
     const groups = new Map<number, DraftFinding[]>();
