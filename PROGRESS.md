@@ -47,6 +47,23 @@ Update this file and the README status table after every phase, then commit + pu
 
 ## Log
 
+- 2026-07-19 ~20:30 — **Custom workspace names on Connect a source** (user
+  request: meaningful names for a better list overview). /workspaces/new
+  gains an optional "Workspace name" field (placeholder = URL-derived name,
+  live "will be created as <slug>" preview); POST /api/ingest accepts
+  optional `name`, normalized server-side by `normalizeWorkspaceName`
+  (lib/ingest/git.ts — same slug alphabet as URL-derived names since names
+  are /w/… path segments, ≤40 chars). Guards in createJob: example-name
+  collision (existing) + NEW: a custom name equal to another of the
+  company's workspaces with a DIFFERENT source errors instead of silently
+  replacing it (same-source replace = the normal re-ingest flow; cross-
+  company collisions keep the worker's -N suffix). Gates: tsc/lint clean ·
+  tests 69/69 (6 new normalizeWorkspaceName cases) · build green · API
+  smoke of all three error paths (invalid slug 400, example clash 400,
+  own-workspace clash 400); happy path deliberately not E2E-run to avoid a
+  paid re-ingestion — name selection is the only new logic and the
+  workspace_name job column was already E2E-proven.
+
 - 2026-07-19 ~20:15 — **Smoothness pass on the workspace flow** (user: "click
   somewhere and directly see something"). (1) Workspace cards are mini
   dashboards: whole card clickable (hover accent, → last-opened tab), stats

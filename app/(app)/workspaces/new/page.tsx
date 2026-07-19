@@ -12,11 +12,27 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Card from "../../../../components/ui/Card";
 
+/** Mirrors lib/ingest/git.ts workspaceNameForUrl — preview only; the server
+ *  derives the authoritative name. */
+function derivedName(url: string): string {
+  const base = url.trim().replace(/\/+$/, "").replace(/\.git$/, "").split("/").pop() ?? "";
+  return base.toLowerCase().replace(/[^a-z0-9-_]/g, "-").replace(/^-+|-+$/g, "");
+}
+
+/** Mirrors lib/ingest/git.ts normalizeWorkspaceName — preview only. */
+function normalizedName(raw: string): string {
+  return raw.trim().toLowerCase().replace(/[^a-z0-9-_]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
 export default function ConnectSourcePage() {
   const router = useRouter();
   const [url, setUrl] = useState("");
+  const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // the name the workspace will actually get (custom wins; else URL-derived)
+  const effectiveName = name.trim() ? normalizedName(name) : derivedName(url);
 
   const connect = async () => {
     if (!url.trim() || submitting) return;
@@ -26,7 +42,7 @@ export default function ConnectSourcePage() {
       const res = await fetch("/api/ingest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim() }),
+        body: JSON.stringify({ url: url.trim(), ...(name.trim() ? { name: name.trim() } : {}) }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -60,7 +76,8 @@ export default function ConnectSourcePage() {
           Paste a public HTTPS git URL of an ABAP repository (abapGit layout). Caps: 3,000 ABAP files /
           25 MB source. One ingestion runs at a time; further requests queue.
         </p>
-        <div style={{ display: "flex", gap: 8 }}>
+        <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#6E6660", marginBottom: 6 }}>
+          Repository URL
           <input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -68,23 +85,44 @@ export default function ConnectSourcePage() {
             placeholder="https://github.com/abap2xlsx/abap2xlsx"
             autoFocus
             style={{
-              flex: 1, fontSize: 13, fontFamily: "JetBrains Mono, monospace", padding: "9px 12px",
+              display: "block", width: "100%", marginTop: 6, fontSize: 13,
+              fontFamily: "JetBrains Mono, monospace", padding: "9px 12px",
               backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 8, outline: "none",
             }}
           />
-          <button
-            onClick={connect}
-            disabled={submitting || !url.trim()}
+        </label>
+
+        <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "#6E6660", margin: "12px 0 6px" }}>
+          Workspace name <span style={{ fontWeight: 400 }}>(optional)</span>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && connect()}
+            placeholder={derivedName(url) || "defaults to the repository name"}
             style={{
-              fontSize: 13, fontWeight: 600, color: "#FFFFFF",
-              backgroundColor: submitting || !url.trim() ? "#A49C95" : "#F04E0D",
-              border: "none", borderRadius: 8, padding: "9px 16px",
-              cursor: submitting || !url.trim() ? "default" : "pointer", fontFamily: "inherit",
+              display: "block", width: "100%", marginTop: 6, fontSize: 13,
+              fontFamily: "JetBrains Mono, monospace", padding: "9px 12px",
+              backgroundColor: "#FAF8F5", border: "1px solid #E8E2DB", borderRadius: 8, outline: "none",
             }}
-          >
-            {submitting ? "Starting…" : "Ingest"}
-          </button>
-        </div>
+          />
+        </label>
+        <p style={{ fontSize: 11, color: "#A49C95", margin: "0 0 12px" }}>
+          Shown everywhere the workspace appears (list, tabs, chat, reports).
+          Lowercase letters, numbers, - and _{effectiveName ? <> — will be created as <span style={{ fontFamily: "JetBrains Mono, monospace", color: "#6E6660" }}>{effectiveName}</span></> : null}.
+        </p>
+
+        <button
+          onClick={connect}
+          disabled={submitting || !url.trim()}
+          style={{
+            fontSize: 13, fontWeight: 600, color: "#FFFFFF",
+            backgroundColor: submitting || !url.trim() ? "#A49C95" : "#F04E0D",
+            border: "none", borderRadius: 8, padding: "9px 16px",
+            cursor: submitting || !url.trim() ? "default" : "pointer", fontFamily: "inherit",
+          }}
+        >
+          {submitting ? "Starting…" : "Ingest"}
+        </button>
         {error && <p style={{ fontSize: 12, color: "#CC420B", marginTop: 8 }}>{error}</p>}
       </Card>
 

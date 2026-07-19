@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { query } from "../db/client";
 import { extractWorkspace, type ParseInput } from "../parser/extract";
-import { cloneRepo, listSourceFiles, validateGitUrl, workspaceNameForUrl } from "./git";
+import { cloneRepo, listSourceFiles, normalizeWorkspaceName, validateGitUrl, workspaceNameForUrl } from "./git";
 import { insertWorkspaceGraph, planSummaryIds, summarizeStoredObjects, SUMMARY_CAP } from "./pipeline";
 
 export const MAX_ABAP_FILES = 3000;
@@ -59,19 +59,40 @@ export async function getJob(id: string): Promise<IngestionJob | null> {
 
 export async function createJob(
   rawUrl: string,
-  companyId: string
+  companyId: string,
+  customName?: string
 ): Promise<{ job: IngestionJob } | { error: string }> {
   const validated = validateGitUrl(rawUrl);
   if (!validated.ok) return { error: validated.error };
   const url = validated.url;
-  const name = workspaceNameForUrl(url);
 
-  const [existingWs] = await query<{ kind: string }>(
-    `select kind from workspaces where name = $1`,
+  let name: string;
+  if (customName !== undefined && customName.trim() !== "") {
+    const normalized = normalizeWorkspaceName(customName);
+    if (!normalized.ok) return { error: normalized.error };
+    name = normalized.name;
+  } else {
+    name = workspaceNameForUrl(url);
+  }
+
+  const [existingWs] = await query<{ kind: string; company_id: string | null; source: string }>(
+    `select kind, company_id, source from workspaces where name = $1`,
     [name]
   );
   if (existingWs?.kind === "example") {
     return { error: `Workspace name '${name}' collides with a built-in example workspace.` };
+  }
+  // A custom name may replace a workspace only when it re-ingests the SAME
+  // source (that is the re-ingest flow); never silently swallow an unrelated
+  // workspace of this company.
+  if (
+    customName !== undefined &&
+    customName.trim() !== "" &&
+    existingWs &&
+    existingWs.company_id === companyId &&
+    existingWs.source !== url
+  ) {
+    return { error: `Workspace name '${name}' is already used by another of your workspaces.` };
   }
 
   // idempotency: this company's active job for the same URL is returned, not

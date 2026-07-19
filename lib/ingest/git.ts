@@ -41,6 +41,19 @@ export function workspaceNameForUrl(url: string): string {
   return clean || "repo";
 }
 
+/**
+ * Normalize a user-chosen workspace name to the same slug alphabet the
+ * URL-derived names use (names are URL path segments under /w/…).
+ */
+export function normalizeWorkspaceName(
+  raw: string
+): { ok: true; name: string } | { ok: false; error: string } {
+  const name = raw.trim().toLowerCase().replace(/[^a-z0-9-_]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!name) return { ok: false, error: "Workspace name must contain letters or numbers." };
+  if (name.length > 40) return { ok: false, error: "Workspace name is limited to 40 characters." };
+  return { ok: true, name };
+}
+
 class CloneCapError extends Error {}
 
 /** http client wrapper that aborts once the byte cap is exceeded */
