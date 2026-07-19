@@ -105,6 +105,7 @@ function RuleRailItem({ rule, active, onClick }: { rule: CatalogRule; active: bo
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       title={rule.title}
+      data-rail-id={rule.id}
       style={{
         display: "flex",
         alignItems: "flex-start",
@@ -168,6 +169,14 @@ export default function RuleCatalogPage() {
     setActiveId(id);
   }, [rules]);
 
+  // keep the active entry visible in the rail as the scrollspy moves it
+  useEffect(() => {
+    if (!activeId) return;
+    document
+      .querySelector(`[data-rail-id="${CSS.escape(activeId)}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [activeId]);
+
   const filtered = useMemo(() => {
     if (!rules) return null;
     const q = query.trim().toLowerCase();
@@ -179,13 +188,12 @@ export default function RuleCatalogPage() {
     setActiveId(id);
     suppressSpy.current = true;
     history.replaceState(null, "", `#${encodeURIComponent(id)}`);
-    // drive the pane directly — smooth scrollIntoView gets cancelled by the
-    // re-render the active-item state update triggers
+    // drive the pane directly with an instant jump — smooth scrollIntoView
+    // proved unreliable here, and instant matches Settings/system navigation
     const pane = paneRef.current;
     const el = document.getElementById(id);
     if (pane && el) {
-      const top = el.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - 8;
-      pane.scrollTo({ top, behavior: "smooth" });
+      pane.scrollTop = el.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - 8;
     }
   };
 
@@ -247,8 +255,8 @@ export default function RuleCatalogPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter rules…"
-              aria-label="Filter rules"
+              placeholder="Search rules…"
+              aria-label="Search rules"
               style={{ fontSize: 13, color: "#1B1817", border: "none", outline: "none", background: "transparent", width: "100%" }}
             />
           </div>
@@ -290,7 +298,7 @@ export default function RuleCatalogPage() {
           {rules && filtered?.length === 0 && (
             <Card>
               <p style={{ fontSize: 13, color: "#6E6660", margin: 0 }}>
-                No rules match “{query}”. The filter covers titles, tables, transactions, function
+                No rules match “{query}”. Search covers titles, tables, transactions, function
                 modules, SAP Notes and simplification items.
               </p>
             </Card>
