@@ -27,7 +27,21 @@ and PDF inventory sections) — CSV keeps its per-cell "(simulated)" label
 because it has no header to carry a badge. Gates: unit 75/75 · lint clean ·
 tsc clean · build green · **golden 27/27** (+3: finding-statement/ACDOCA
 disambiguation + CSV naming, Tier-2 intro + merge contract, register absence
-+ sub-labels + suffix policy). Deploy + live verification recorded below.
++ sub-labels + suffix policy). Follow-up commit: PDF disposition headers made
+single-line (measured widths via pdfkit widthOfString) and simpleTable made
+row-height aware so a wrapped cell can never collide with the separator.
+Deployed twice (commits 211df81 + 40be3c9, both Ready) and verified against
+LIVE production (run b67e8f7e): MD/CSV — ACDOCA block shows
+"ZFI_OPEN_ITEMS_AGING — SELECT on BSID" and "— SELECT on BSAD" as distinct
+rows, reading-order + Tier-2-note sentences present once, old merge wording
+zero hits, no register section, disposition-rule sentence exactly 1×,
+sub-labels in the inventory header, no "(sim.)" cells, csv header carries
+`finding` (no `title`) and keeps "(simulated)" cells; PDF (streams decoded)
+— same checks green, "T1 · verified"/"T2 · linked" render single-line,
+object names unwrapped; UI (live DOM) — Finding column present, register
+collapsed by default with the specified header, expands with working chips
+(All 18 → Tier 2 filters to 9), SIMULATED badge on the card, no per-cell
+suffixes.
 
 ## 2026-07-20 — report consolidation (user review): fewer surfaces, sharper copy
 
