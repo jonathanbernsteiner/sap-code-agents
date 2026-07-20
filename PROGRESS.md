@@ -1,5 +1,26 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## 2026-07-20 — Connections gets the second-level section sidebar
+
+User request: Connections should use the same section-sidebar layout as the
+System and Settings areas. New `app/(app)/connections/layout.tsx` renders the
+shared `SectionSidebar` (uppercase "CONNECTIONS" heading, active-item card);
+the page is split into two routes, one per rail item: `/connections` =
+Connect a system (source tiles + ingest form; a successful submit now
+navigates to the systems list where pipeline status is visible) and
+`/connections/systems` = Connected systems (cards, pending/failed jobs,
+re-ingest/delete, live polling, new empty state linking back to Connect).
+"See my systems" links repointed to `/connections/systems` (workspace
+switcher "Manage connections", ingest page "Back to connections",
+/w not-found); "nothing connected yet" fallbacks (app root, legacy
+redirects, sidebar workspace fallback) stay on `/connections`. The page
+title spans the top bar across the rail divider, same as System/Settings.
+Gates: lint clean · build green (both routes emitted) · unit 75/75 ·
+browser-verified both routes on :3100. Golden not re-run: UI routing only,
+no report/agent/rules/SQL code touched. Ops: the known dev-server gotcha
+struck again (`npm run build` replaced `.next` under the running dev
+server) — restarted clean.
+
 ## 2026-07-20 — prod incident: pooler exhaustion after the parallelization
 
 User hit "overview could not be loaded" on prod: `EMAXCONNSESSION` — the

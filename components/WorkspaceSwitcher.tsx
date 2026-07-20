@@ -102,7 +102,7 @@ export default function WorkspaceSwitcher({
           })}
           <div style={{ borderTop: "1px solid #E8E2DB", margin: "6px 0 0" }}>
             <Link
-              href="/connections"
+              href="/connections/systems"
               onClick={() => setOpen(false)}
               style={{ display: "block", padding: "9px 14px 5px", fontSize: 12.5, fontWeight: 600, color: "#CC420B", textDecoration: "none" }}
             >

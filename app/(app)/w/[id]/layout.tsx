@@ -99,7 +99,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
             <p style={{ fontSize: 14, color: "#6E6660" }}>
               System <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{name}</span> was not found
               (or is not visible to your company).{" "}
-              <Link href="/connections" style={{ color: "#CC420B", fontWeight: 600 }}>
+              <Link href="/connections/systems" style={{ color: "#CC420B", fontWeight: 600 }}>
                 Go to connections
               </Link>
             </p>
