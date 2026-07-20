@@ -17,9 +17,8 @@ export async function POST(req: NextRequest) {
   if (auth instanceof Response) return auth;
   let url: unknown;
   let name: unknown;
-  let simulatedUsage: unknown;
   try {
-    ({ url, name, simulatedUsage } = await req.json());
+    ({ url, name } = await req.json());
   } catch {
     return Response.json({ error: "JSON body with { url } required" }, { status: 400 });
   }
@@ -29,10 +28,7 @@ export async function POST(req: NextRequest) {
   if (name !== undefined && typeof name !== "string") {
     return Response.json({ error: "name must be a string" }, { status: 400 });
   }
-  if (simulatedUsage !== undefined && typeof simulatedUsage !== "boolean") {
-    return Response.json({ error: "simulatedUsage must be a boolean" }, { status: 400 });
-  }
-  const result = await createJob(url, auth.companyId, name as string | undefined, simulatedUsage === true);
+  const result = await createJob(url, auth.companyId, name as string | undefined);
   if ("error" in result) return Response.json({ error: result.error }, { status: 400 });
 
   const origin = req.nextUrl.origin;

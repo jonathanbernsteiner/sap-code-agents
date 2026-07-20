@@ -64,7 +64,6 @@ export default function ConnectSystemPage() {
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
-  const [simulatedUsage, setSimulatedUsage] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const effectiveName = name.trim() ? normalizedName(name) : derivedName(url);
@@ -77,11 +76,7 @@ export default function ConnectSystemPage() {
       const res = await fetch("/api/ingest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          url: url.trim(),
-          ...(name.trim() ? { name: name.trim() } : {}),
-          simulatedUsage,
-        }),
+        body: JSON.stringify({ url: url.trim(), ...(name.trim() ? { name: name.trim() } : {}) }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -154,22 +149,15 @@ export default function ConnectSystemPage() {
           {submitting ? "Starting…" : "Ingest"}
         </button>
       </div>
-      {/* demo option — a git repo carries no execution statistics, so usage
-          can only be real (RFC extractor, planned) or labeled-simulated */}
-      <label style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 12, cursor: "pointer" }}>
-        <input
-          type="checkbox"
-          checked={simulatedUsage}
-          onChange={(e) => setSimulatedUsage(e.target.checked)}
-          style={{ marginTop: 2, accentColor: "#F04E0D" }}
-        />
-        <span style={{ fontSize: 12, color: "#6E6660" }}>
-          <span style={{ fontWeight: 600, color: "#1B1817" }}>Generate simulated usage data (demo).</span>{" "}
-          A git repository carries no execution statistics, so retirement analysis has no real input.
-          This adds deterministic synthetic usage, labeled SIMULATED on every surface. Uncheck for a
-          real assessment — the report then states honestly that usage data is unavailable.
-        </span>
-      </label>
+      {/* Usage statistics are runtime data (ST03N / SCMON / UPL) and cannot
+          come from a repository — the report states that plainly rather than
+          estimating. Synthetic usage exists for operator-run demo systems
+          only (npm run gen-usage), never as a client-facing option. */}
+      <p style={{ fontSize: 12, color: "#6E6660", marginTop: 12, marginBottom: 0 }}>
+        Retirement analysis needs execution statistics (ST03N / SCMON / UPL) from the SAP system
+        itself; a repository carries none. Without them the report analyzes incompatibilities and
+        states that usage data is unavailable, rather than estimating it.
+      </p>
       {effectiveName && (
         <p style={{ fontSize: 11, color: "#A49C95", marginTop: 8, marginBottom: 0 }}>
           Will be created as{" "}

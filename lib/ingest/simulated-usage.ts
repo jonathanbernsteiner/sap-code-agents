@@ -1,9 +1,12 @@
 /**
- * Deterministic simulated-usage model — shared by the fixture CSV generator
- * (scripts/gen-usage.ts) and the ingest-time demo option. Synthetic execution
- * statistics for demos: labeled SIMULATED on every surface via
- * usage_stats.simulated + workspaces.simulated_usage. Never applied silently
- * — the ingest form's demo option or the operator CLI must ask for it.
+ * Deterministic simulated-usage model — OPERATOR-ONLY, for example and demo
+ * systems. Reachable solely through the CLI (`npm run gen-usage`, directly or
+ * `--workspace <name>`); deliberately NOT exposed in the connect flow or the
+ * ingest API, so a client assessment can never contain invented execution
+ * counts. Real usage comes from the SAP system's own statistics (ST03N /
+ * SCMON / UPL) via the extraction adapter; when it is absent the product says
+ * so instead of estimating. Everything written here is labeled SIMULATED via
+ * usage_stats.simulated + workspaces.simulated_usage.
  *
  *   call_count_24m = base(type) × (1 + 2·inbound_edges) × jitter(name)
  *

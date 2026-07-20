@@ -143,9 +143,15 @@ export default function OverviewTab() {
                 what identifies dead code you can retire instead of migrating.
               </p>
               {data.usage.rows === 0 ? (
-                <p style={{ fontSize: 13, color: "#6E6660" }}>
-                  No usage data — retirement analysis unavailable.
-                </p>
+                <>
+                  <p style={{ fontSize: 13, color: "#6E6660", marginBottom: 6 }}>
+                    No usage data — retirement analysis unavailable.
+                  </p>
+                  <p style={{ fontSize: 12, color: "#A49C95", margin: 0, lineHeight: 1.5 }}>
+                    Execution statistics come from the SAP system itself (ST03N / SCMON / UPL); a source
+                    repository carries none. Nothing is estimated in their absence.
+                  </p>
+                </>
               ) : (
                 <>
                   <div style={{ fontSize: 22, fontWeight: 600, color: "#1B1817" }}>
