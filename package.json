@@ -2,6 +2,13 @@
   "name": "sap-code-agents",
   "version": "0.1.0",
   "private": true,
+  "description": "ABAP codebase analysis: auto-docs per object, usage/retirement analysis, and evidence-tiered S/4HANA incompatibility findings.",
+  "license": "MIT",
+  "author": "Jonathan Bernsteiner",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jonathanbernsteiner/sap-code-agents.git"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",

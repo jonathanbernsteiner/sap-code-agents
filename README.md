@@ -46,6 +46,20 @@ the hold-out at Tier 2, zero suppressed findings displayed, no duplicates and
 a complete metadata header — needs DB + Anthropic key), `npm run parse-proof`
 (parser gate), and `npm run benchmark` (agent acceptance questions).
 
+## Public release
+
+This repository is public and has been cleaned for release: no API keys,
+credentials, or connection strings exist in any tracked file or anywhere in the
+git history, and `.env.local` was never committed (`.gitignore` blocks all env
+files except `.env.example`, which contains placeholders only). It is a
+portfolio/demonstration project released as-is under the MIT License (see
+`LICENSE`). It ships two example workspaces (the public abapGit repo and a
+synthetic `example-manufacturer` fixture set) and needs no proprietary SAP data
+to run — copy `.env.example` to `.env.local`, supply your own Anthropic API key
+and a Postgres/Supabase database, then follow the Setup steps above. All example
+usage statistics are synthetic and labeled as such wherever they appear; no real
+customer or SAP system data is included.
+
 ## Authentication & multi-tenancy (Change Order 03)
 
 Every account belongs to exactly one **company**; all workspaces, chats,
