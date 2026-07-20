@@ -1,17 +1,23 @@
 /**
- * Deterministic synthetic usage generator for the example-manufacturer
- * fixtures (Phase 2).
+ * Deterministic synthetic usage generator (Phase 2 + demo mode).
  *
  *   call_count_24m = f(inbound_edge_count, object_type)
  *
  * - fixed seed (SEED below) → identical output on every run, no hand-picked
  *   numbers;
- * - dead objects (manifest `dead: true`) are forced to 0 with no
- *   last_executed date;
+ * - dead objects are forced to 0 with no last_executed date;
  * - only executable object types (PROG, CLAS) receive usage rows.
  *
- * Output: fixtures/usage.csv — loaded by the seeder with simulated=true and
- * labeled as SIMULATED on every surface that shows it.
+ * Two modes:
+ * - default (fixtures): dead set from manifest `dead: true`; writes
+ *   fixtures/usage.csv, loaded by the seeder with simulated=true.
+ * - `--workspace <name>`: DEMO mode for an ingested workspace — same model
+ *   computed from the stored graph and written straight to usage_stats
+ *   (simulated=true, workspace flagged simulated_usage). Dead set: zero
+ *   inbound references AND a legacy-marker name (LEGACY/OLD/OBSOLETE/
+ *   BACKUP), deterministic and documented. Operator-run and opt-in — a
+ *   customer ingest never gets synthetic usage silently; every surface
+ *   labels it SIMULATED.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -39,6 +45,62 @@ function hashName(name: string): number {
   let h = 0;
   for (const ch of name) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
   return h >>> 0;
+}
+
+/** Names that mark intentionally-kept dead code in ABAP shops. */
+const LEGACY_MARKER = /LEGACY|OBSOLETE|BACKUP|_OLD(_|$)/i;
+
+/**
+ * DEMO mode — generate simulated usage for an ingested workspace from its
+ * stored graph, same deterministic model as the fixture path.
+ */
+async function generateForWorkspace(name: string) {
+  const { query, closePool } = await import("../lib/db/client");
+  const [ws] = await query<{ id: string }>(`select id from workspaces where name = $1`, [name]);
+  if (!ws) {
+    console.error(`workspace '${name}' not found`);
+    process.exit(1);
+  }
+  const objects = await query<{ id: string; name: string; object_type: string; inbound: number }>(
+    `select o.id, o.name, o.object_type,
+            (select count(*) from call_edges e
+             where e.workspace_id = $1 and e.callee_id = o.id and e.caller_id <> o.id)::int as inbound
+     from objects o where o.workspace_id = $1 order by o.name`,
+    [ws.id]
+  );
+
+  await query(`delete from usage_stats where workspace_id = $1`, [ws.id]);
+  let rows = 0;
+  let dead = 0;
+  for (const obj of objects) {
+    const base = BASE_BY_TYPE[obj.object_type];
+    if (base === undefined) continue; // non-executable (INTF, TABL, …)
+    if (obj.inbound === 0 && LEGACY_MARKER.test(obj.name)) {
+      await query(
+        `insert into usage_stats (workspace_id, object_id, call_count_24m, last_executed, simulated)
+         values ($1, $2, 0, null, true)`,
+        [ws.id, obj.id]
+      );
+      rows++;
+      dead++;
+      continue;
+    }
+    const rand = mulberry32(SEED ^ hashName(obj.name));
+    const count = Math.round(base * (1 + 2 * obj.inbound) * (0.75 + 0.5 * rand()));
+    const daysAgo = Math.floor(rand() * 14);
+    const last = new Date(ANCHOR_DATE.getTime() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+    await query(
+      `insert into usage_stats (workspace_id, object_id, call_count_24m, last_executed, simulated)
+       values ($1, $2, $3, $4, true)`,
+      [ws.id, obj.id, count, last]
+    );
+    rows++;
+  }
+  await query(`update workspaces set simulated_usage = true where id = $1`, [ws.id]);
+  console.log(
+    `${name}: ${rows} SIMULATED usage rows written (${dead} dead by legacy-marker heuristic); workspace flagged simulated_usage`
+  );
+  await closePool();
 }
 
 function main() {
@@ -86,4 +148,12 @@ function main() {
   console.log(rows.join("\n"));
 }
 
-main();
+const wsIdx = process.argv.indexOf("--workspace");
+if (wsIdx >= 0 && process.argv[wsIdx + 1]) {
+  generateForWorkspace(process.argv[wsIdx + 1]).catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+} else {
+  main();
+}

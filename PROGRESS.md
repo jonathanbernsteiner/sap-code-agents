@@ -1,5 +1,24 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## 2026-07-20 — simulated demo usage for ingested workspaces (opt-in)
+
+User expected usage data to appear on GitHub-ingested `demo-manufacturing`
+after pushing the repo — verified the repo holds only ABAP sources: usage is
+runtime data (SCMON/UPL, ST03N) and can never come from a git push; the "No
+usage data" card was correct. Shipped the labeled alternative instead:
+`npm run gen-usage -- --workspace <name>` (scripts/gen-usage.ts) generates
+the SAME deterministic model as the fixture path (base-by-type × inbound
+edges × name-seeded PRNG) straight into usage_stats with simulated=true and
+flags the workspace simulated_usage; dead set = zero inbound refs AND a
+legacy-marker name (LEGACY/OBSOLETE/BACKUP/_OLD), deterministic and
+documented. Operator-run and opt-in — customer ingests never get synthetic
+usage silently; every surface already labels SIMULATED. Ran it for
+demo-manufacturing (10 rows, 2 dead = both ZGM_LEGACY_* programs) and
+re-ran the report (041df40b, 9/9 spot-check). Live-verified: 77% coverage
+(10 of 13) with SIMULATED flag, 2 retirement candidates, Retire rows =
+ZGM_LEGACY_MB01_BATCH + ZGM_LEGACY_UPLOAD, recommendation line now leads
+with "retire 2 objects". No web-app code changed — no deploy needed.
+
 ## 2026-07-20 — object categories derived at ingest (GitHub systems)
 
 User's own GitHub-ingested `demo-manufacturing` showed "Uncategorized 13" and
