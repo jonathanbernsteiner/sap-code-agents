@@ -129,6 +129,8 @@ export async function GET(req: NextRequest) {
     },
     findings_by_severity: severity.map((s) => ({ tier: s.tier, severity: s.severity, n: Number(s.n) })),
     retirement_candidates: usageRows > 0 ? Number(retirement.n) : null,
+    // CO-09 dispositions, so the overview can show findings → grades → actions
+    dispositions: Object.fromEntries(dispositionRows.map((d) => [d.disposition as string, Number(d.n)])),
     recommended_actions: run
       ? recommendedActionsFromCounts(
           new Map(dispositionRows.map((d) => [d.disposition as string, Number(d.n)])),

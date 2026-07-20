@@ -256,16 +256,24 @@ export default function ReportTab() {
             </Card>
           )}
 
-          {/* 2 — run snapshot (frozen per run) */}
+          {/* 2 — run snapshot (frozen per run). Collapsed on screen: the
+              Overview one tab away is the dashboard, so on this page the
+              snapshot is provenance you open when you want it. The MD/PDF
+              exports keep it expanded — a standalone document cannot lean on
+              another tab existing. */}
           {data.run && snap && (
-            <Card>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 2 }}>
-                <h3 style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>Run snapshot</h3>
-                <span style={{ fontSize: 11, color: "#A49C95", fontFamily: "JetBrains Mono, monospace" }}>
-                  run {data.run.id.slice(0, 8)} · {String(data.run.finished_at).slice(0, 16).replace("T", " ")}
-                </span>
-              </div>
-              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 14 }}>
+            <CollapsibleCard
+              primary
+              title={
+                <>
+                  Run snapshot
+                  <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 400, color: "#A49C95", fontFamily: "JetBrains Mono, monospace" }}>
+                    run {data.run.id.slice(0, 8)} · {String(data.run.finished_at).slice(0, 16).replace("T", " ")} · Tier 1: {snap.tiers["1"]} · Tier 2: {snap.tiers["2"]}
+                  </span>
+                </>
+              }
+            >
+              <p style={{ fontSize: 12, color: "#A49C95", marginTop: 0, marginBottom: 14 }}>
                 The headline numbers of this analysis run, frozen when it finished. Every number is
                 computed directly from the database; unverified observations (Tier 3) are never counted.
                 Source:{" "}
@@ -338,7 +346,7 @@ export default function ReportTab() {
                   ))}
                 </div>
               </div>
-            </Card>
+            </CollapsibleCard>
           )}
 
           {/* CO-09 — object inventory & disposition: the working table (one

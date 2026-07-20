@@ -22,7 +22,9 @@ export const GRADE_MEANINGS: Record<string, { name: string; description: string 
   A: { name: "Clean", description: "No S/4HANA incompatibilities found." },
   B: { name: "Review", description: "Evidence-linked findings only (Tier 2) — worth a look, not confirmed blockers." },
   C: { name: "Needs fixes", description: "Machine-verified incompatibilities (Tier 1) that must be adapted." },
-  D: { name: "Rework", description: "Uses constructs removed outright in S/4HANA — code must be rewritten." },
+  // named for the action it implies, matching the object's disposition —
+  // one concept must not carry two words across two screens
+  D: { name: "Redesign", description: "Uses constructs removed outright in S/4HANA — code must be rewritten." },
   Ungraded: { name: "Ungraded", description: "Not covered by a report run yet." },
 };
 
