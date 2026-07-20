@@ -17,6 +17,7 @@ import GradeBar from "../../../../../components/ui/GradeBar";
 import PipelineStages, { type StageView } from "../../../../../components/PipelineStages";
 import { buildRepoFileUrl, isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../../lib/source-links";
 import { methodologyParagraphs } from "../../../../../lib/report/methodology";
+import { findingStatement } from "../../../../../lib/report/finding-title";
 
 interface Finding {
   object_name: string;
@@ -480,18 +481,19 @@ export default function ReportTab() {
                   },
                   { header: "Type", render: (r) => r.object_type, nowrap: true },
                   { header: "Grade", render: (r) => r.grade ?? "—", nowrap: true },
-                  { header: "Tier 1", render: (r) => String(r.tier1_n), nowrap: true },
-                  { header: "Tier 2", render: (r) => String(r.tier2_n), nowrap: true },
+                  { header: "Tier 1 · machine-verified", render: (r) => String(r.tier1_n), nowrap: true },
+                  { header: "Tier 2 · evidence-linked", render: (r) => String(r.tier2_n), nowrap: true },
                   {
+                    // the card header carries the SIMULATED badge — no
+                    // per-cell suffix
                     header: "Calls (24m)",
                     render: (r) =>
-                      r.call_count_24m === null ? "—" : `${Number(r.call_count_24m).toLocaleString("en-US")}${r.usage_simulated ? " (sim.)" : ""}`,
+                      r.call_count_24m === null ? "—" : Number(r.call_count_24m).toLocaleString("en-US"),
                     nowrap: true,
                   },
                   {
                     header: "Last executed",
-                    render: (r) =>
-                      r.last_executed ? `${String(r.last_executed).slice(0, 10)}${r.usage_simulated ? " (sim.)" : ""}` : "—",
+                    render: (r) => (r.last_executed ? String(r.last_executed).slice(0, 10) : "—"),
                     nowrap: true,
                   },
                   { header: "Inbound refs", render: (r) => String(r.inbound_refs), nowrap: true },
@@ -521,8 +523,9 @@ export default function ReportTab() {
             </h3>
             <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
               Code that will not work in S/4HANA, confirmed by automated checks on the cited line —
-              {" "}{tiered(1).length} findings, grouped by incompatibility rule with its explanation and
-              suggested replacement stated once per rule.
+              {" "}{tiered(1).length} findings, grouped by incompatibility rule. Each block covers one
+              S/4HANA change: what changed, SAP&apos;s own source for it, the replacement — then every
+              affected location in this system&apos;s code.
             </p>
             <Tier1Groups findings={tiered(1)} wsPath={wsPath} fileUrl={fileUrl} />
           </Card>
@@ -534,8 +537,8 @@ export default function ReportTab() {
             </h3>
             <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
               Suspected issues a consultant should confirm — {tiered(2).length} findings, grouped by
-              object. Each cites a real line from the stored source, but the interpretation is not
-              machine-verified.
+              object. Each finding cites a real line from the stored source; Tier-2 findings are not
+              tied to a specific SAP Note — that is exactly why they need expert confirmation.
             </p>
             <Tier2Groups findings={tiered(2)} wsPath={wsPath} fileUrl={fileUrl} />
           </Card>
@@ -834,6 +837,12 @@ function Tier1Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPat
                       </span>
                     ),
                   },
+                  {
+                    // two hits on one object (BSID line 29 vs BSAD line 37)
+                    // must read as two rows, not a duplicate
+                    header: "Finding",
+                    render: (f) => <span style={{ color: "#1B1817" }}>{findingStatement(f)}</span>,
+                  },
                   { header: "Category", render: (f) => categoryLabel(f.category), nowrap: true },
                   {
                     header: "Process areas",
@@ -976,9 +985,11 @@ function FilterPill({ label, active, onClick }: { label: string; active: boolean
   );
 }
 
-/** Findings register — the same flat table the CSV export produces, one row
- *  per finding in export order, with evidence and detail behind row expand. */
+/** Findings register — the interactive flat lens over the same findings the
+ *  tier sections present: filter chips, flat lookup, CSV parity. Collapsed by
+ *  default — the tier sections above are the document's reading path. */
 function FindingsRegister({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPath: (tab: string, qs?: string) => string; fileUrl: FileUrlFn }) {
+  const [open, setOpen] = useState(false);
   const [tierFilter, setTierFilter] = useState<number | null>(null);
   const counts = useMemo(() => {
     const c: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
@@ -989,19 +1000,24 @@ function FindingsRegister({ findings, wsPath, fileUrl }: { findings: Finding[]; 
 
   return (
     <Card>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 2 }}>
-        <h3 style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>Findings register</h3>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <FilterPill label={`All · ${findings.length}`} active={tierFilter === null} onClick={() => setTierFilter(null)} />
-          {[1, 2, 3].map((t) => (
-            <FilterPill
-              key={t}
-              label={`Tier ${t} · ${counts[t] ?? 0}`}
-              active={tierFilter === t}
-              onClick={() => setTierFilter(t)}
-            />
-          ))}
-        </div>
+      <button
+        onClick={() => setOpen((s) => !s)}
+        style={{ fontSize: 14, fontWeight: 600, background: "none", border: "none", cursor: "pointer", color: "#6E6660", padding: 0, fontFamily: "inherit" }}
+      >
+        {open ? "▾" : "▸"} Findings register ({findings.length}) — flat view, identical to the CSV export
+      </button>
+      {open && (
+        <>
+      <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: 6, marginTop: 10, marginBottom: 2 }}>
+        <FilterPill label={`All · ${findings.length}`} active={tierFilter === null} onClick={() => setTierFilter(null)} />
+        {[1, 2, 3].map((t) => (
+          <FilterPill
+            key={t}
+            label={`Tier ${t} · ${counts[t] ?? 0}`}
+            active={tierFilter === t}
+            onClick={() => setTierFilter(t)}
+          />
+        ))}
       </div>
       <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
         Every finding as one row — the same rows, in the same order, as the CSV export. Click a row
@@ -1065,6 +1081,8 @@ function FindingsRegister({ findings, wsPath, fileUrl }: { findings: Finding[]; 
         )}
         emptyText="No findings in this tier."
       />
+        </>
+      )}
     </Card>
   );
 }

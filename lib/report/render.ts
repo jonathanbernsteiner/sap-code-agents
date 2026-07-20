@@ -20,6 +20,7 @@ import {
   type ReportData,
   type ReportFindingRow,
 } from "./data";
+import { findingStatement } from "./finding-title";
 
 const CATEGORY_LABELS: Record<string, string> = {
   abap: "ABAP programs & classes",
@@ -129,9 +130,11 @@ function evidenceBlock(f: ReportFindingRow): string {
 }
 
 function instanceLine(f: ReportFindingRow): string {
+  // Object · Finding · Category · Process areas · Location — the finding
+  // statement makes two hits on one object read as two rows, not a duplicate
   const chips = [categoryLabel(f.category), ...(f.process_areas ?? [])].join(" · ");
   const loc = f.evidence_file ? ` — \`${f.evidence_file}:${f.evidence_line}\`` : "";
-  return `**${f.object_name}** (${chips})${loc}\n\n${evidenceBlock(f)}`;
+  return `**${f.object_name}** — ${findingStatement(f)} (${chips})${loc}\n\n${evidenceBlock(f)}`;
 }
 
 /** Tier 1 — grouped by rule: title, SAP Note, explanation and replacement
@@ -165,7 +168,7 @@ function tier1Section(rows: ReportFindingRow[]): string | null {
     .join("\n");
   return (
     `## Tier 1 — machine-verified by deterministic validators (${rows.length})\n\n` +
-    `Grouped by incompatibility rule. Every finding below was confirmed by the rule's deterministic validator on the cited line.\n\n` +
+    `Grouped by incompatibility rule. Each block covers one S/4HANA change: what changed, SAP's own source for it, the replacement — then every affected location in this system's code. Every finding below was confirmed by the rule's deterministic validator on the cited line.\n\n` +
     body
   );
 }
@@ -189,7 +192,7 @@ function tier2Section(rows: ReportFindingRow[]): string | null {
     .join("\n");
   return (
     `## Tier 2 — evidence-linked, needs expert review (${rows.length})\n\n` +
-    `Grouped by object. Each citation was located verbatim in the stored source; the interpretation is not machine-verified.\n\n` +
+    `Grouped by object. Each finding cites a real line located verbatim in the stored source; these findings are not tied to a specific verified SAP Note — that is exactly why they need expert confirmation.\n\n` +
     body
   );
 }
@@ -221,13 +224,12 @@ export const DISPOSITION_RULE_NOTE =
 function inventorySection(data: ReportData): string | null {
   if (data.inventory.length === 0) return null;
   const usageNote = retirementStatement(data);
+  // the section title carries the SIMULATED badge, so the usage cells stay
+  // unsuffixed — one label per table, not one per cell
   const rows = data.inventory
     .map((r) => {
-      const usage =
-        r.call_count_24m === null ? "—" : `${r.call_count_24m}${r.usage_simulated ? " (sim.)" : ""}`;
-      const lastExec = r.last_executed
-        ? `${String(r.last_executed).slice(0, 10)}${r.usage_simulated ? " (sim.)" : ""}`
-        : "—";
+      const usage = r.call_count_24m === null ? "—" : String(r.call_count_24m);
+      const lastExec = r.last_executed ? String(r.last_executed).slice(0, 10) : "—";
       const disposition = r.disposition ? DISPOSITION_LABELS[r.disposition] ?? r.disposition : "ungraded";
       return `| ${r.name} | ${r.object_type} | ${(r.process_areas ?? []).join("; ") || "—"} | ${r.grade ?? "—"} | ${r.tier1_n} | ${r.tier2_n} | ${usage} | ${lastExec} | ${r.inbound_refs} | ${disposition} |`;
     })
@@ -237,7 +239,7 @@ function inventorySection(data: ReportData): string | null {
     `One row per object — the action list of this report. ${DISPOSITION_RULE_NOTE}` +
     (usageNote ? ` ${usageNote}` : "") +
     `\n\n` +
-    `| Object | Type | Process areas | Grade | Tier 1 | Tier 2 | Calls (24m) | Last executed | Inbound refs | Disposition |\n` +
+    `| Object | Type | Process areas | Grade | Tier 1 · machine-verified | Tier 2 · evidence-linked | Calls (24m) | Last executed | Inbound refs | Disposition |\n` +
     `| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n` +
     rows
   );
@@ -294,7 +296,7 @@ ${sections.join("\n\n")}
  * traceable.
  */
 export const CSV_HEADER =
-  "system,run_id,tier,object,object_type,grade,disposition,title,severity,remediation_effort," +
+  "system,run_id,tier,object,object_type,grade,disposition,finding,severity,remediation_effort," +
   "sap_note,simplification_item,process_areas,evidence_file,evidence_line,evidence,extra_locations," +
   "validator,validator_passed,replacement,detail,calls_24m,inbound_refs,status,assigned_to,decision,comment";
 

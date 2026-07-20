@@ -356,6 +356,51 @@ describe("golden report — example-manufacturer", () => {
     expect(md).toContain("A risk grade rolls up each object's findings");
   });
 
+  it("Tier-1 locations carry their finding statement (ACDOCA: BSID vs BSAD, two visible rows)", () => {
+    const md = renderMarkdown(data);
+    // the two ZFI_OPEN_ITEMS_AGING hits must read as two different findings
+    expect(md).toContain("**ZFI_OPEN_ITEMS_AGING** — SELECT on BSID");
+    expect(md).toContain("**ZFI_OPEN_ITEMS_AGING** — SELECT on BSAD");
+    // reading-order sentence present once in the Tier-1 intro
+    expect(md.split("Each block covers one S/4HANA change").length - 1).toBe(1);
+    // CSV column naming matches the Finding column
+    const csvHeader = renderCsv(data).split("\n")[0];
+    expect(csvHeader).toContain(",finding,");
+    expect(csvHeader).not.toContain(",title,");
+  });
+
+  it("Tier-2 intro explains the missing SAP Notes; merge annotation is plain language", () => {
+    const md = renderMarkdown(data);
+    expect(md).toContain("not tied to a specific verified SAP Note");
+    expect(md).not.toContain("Same root cause at");
+    const merged = data.findings.filter((f) => (f.extra_evidence ?? []).length > 0);
+    expect(merged.length).toBeGreaterThan(0);
+    for (const f of merged) {
+      expect(f.detail).toContain("all citations are listed below");
+      // the merge contract: every citation is actually listed in the object's block
+      const citations = 1 + (f.extra_evidence?.filter((e) => e.evidence).length ?? 0);
+      const tail = md.split(`### ${f.object_name} `)[1] ?? "";
+      const block = tail.split("\n### ")[0];
+      expect(block.split("```abap").length - 1).toBeGreaterThanOrEqual(citations);
+    }
+  });
+
+  it("register lives only in the UI; disposition headers carry tier sub-labels; no per-cell sim suffix", () => {
+    const md = renderMarkdown(data);
+    expect(md).not.toContain("## Findings register");
+    // disposition intro sentence exactly once
+    expect(md.split("derived by fixed rule, never by judgment").length - 1).toBe(1);
+    const invHeader = md.split("\n").find((l) => l.startsWith("| Object | Type | Process areas |"))!;
+    expect(invHeader).toContain("| Tier 1 · machine-verified |");
+    expect(invHeader).toContain("| Tier 2 · evidence-linked |");
+    // the section title carries the SIMULATED badge → cells are unsuffixed
+    const invSection = md.slice(md.indexOf("## Object inventory"), md.indexOf("## Tier 1"));
+    expect(invSection).toContain("usage is SIMULATED");
+    expect(invSection).not.toContain("(sim.)");
+    // CSV keeps its per-cell label — it has no section header to carry a badge
+    if (data.simulated_usage) expect(renderCsv(data)).toContain("(simulated)");
+  });
+
   it("Tier-2 findings carry no per-finding boilerplate and no folded rewordings", () => {
     const md = renderMarkdown(data);
     const csv = renderCsv(data);

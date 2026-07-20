@@ -140,8 +140,7 @@ export function mergeRootCauses(findings: DraftFinding[]): DraftFinding[] {
         primary.extraEvidence = sorted
           .slice(1)
           .map((g) => ({ file: g.file, line: g.line, evidence: g.evidence }));
-        const n = sorted.length - 1;
-        primary.detail += `\n\nSame root cause at ${n} further location${n === 1 ? "" : "s"} in this object — merged into one finding; every citation is listed.`;
+        primary.detail += `\n\nThis issue appears at ${sorted.length} locations in this object; all citations are listed below.`;
       }
       out.push(primary);
     }

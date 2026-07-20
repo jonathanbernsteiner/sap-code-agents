@@ -160,6 +160,7 @@ async function loadCarriedTier2(wsId: string, objects: DbObject[]): Promise<Draf
     // lives once in the Tier 2 section intro, not on every finding
     const baseDetail = r.detail
       .replace(/\n\nSame root cause at \d+ further location[^]*$/, "")
+      .replace(/\n\nThis issue appears at \d+ locations in this object[^]*$/, "")
       .replace(/\n\nAlso reported for this line:[^]*$/, "")
       .replace(/^Evidence-linked \(verbatim citation located in source; interpretation needs expert review\): /, "");
     const citations = [

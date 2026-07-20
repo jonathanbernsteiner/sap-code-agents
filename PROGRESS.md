@@ -1,5 +1,34 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## 2026-07-20 — findings readability pass + final consistency items
+
+Combined readability spec executed on the finding sections. Tier 1: the
+affected-locations rows now carry their short finding statement (new
+dependency-free `lib/report/finding-title.ts` strips the appended rule title;
+UI table gains a Finding column, MD/PDF instance lines render
+"OBJECT — SELECT on BSID (chips) — file:line"), so the ACDOCA double-listing
+of ZFI_OPEN_ITEMS_AGING reads as two distinct findings (BSID:29 vs BSAD:37);
+one reading-order sentence added to the Tier-1 intro on all surfaces; CSV
+column `title` renamed `finding` for naming consistency with the UI register.
+Tier 2: intro sentence now explains reading order AND the empty SAP-Note
+column in one line ("not tied to a specific SAP Note — that is exactly why
+they need expert confirmation"); merge annotation reworded from root-cause
+jargon to "This issue appears at N locations in this object; all citations
+are listed below" (carry-forward strips both old and new annotation before
+re-merge; verified every citation renders). Register: UI-only lens now
+COLLAPSED by default ("Findings register (N) — flat view, identical to the
+CSV export"), chips intact when opened; MD/PDF confirmed register-free.
+Consistency items: disposition table headers gained the tier sub-labels
+("Tier 1 · machine-verified" / "Tier 2 · evidence-linked"; PDF short form
+"T1 · verified"/"T2 · linked" for width); disposition rule sentence verified
+exactly once per surface (golden-pinned); per-cell "(sim.)" suffixes dropped
+in the tables whose section header carries the SIMULATED badge (UI card, MD
+and PDF inventory sections) — CSV keeps its per-cell "(simulated)" label
+because it has no header to carry a badge. Gates: unit 75/75 · lint clean ·
+tsc clean · build green · **golden 27/27** (+3: finding-statement/ACDOCA
+disambiguation + CSV naming, Tier-2 intro + merge contract, register absence
++ sub-labels + suffix policy). Deploy + live verification recorded below.
+
 ## 2026-07-20 — report consolidation (user review): fewer surfaces, sharper copy
 
 User walked the overview + report with all four exports and challenged the

@@ -23,6 +23,7 @@ import {
   metadataSnapshotPairs,
   methodologyParagraphs,
 } from "./render";
+import { findingStatement } from "./finding-title";
 
 const INK = "#1B1817";
 const MUTED = "#6E6660";
@@ -213,18 +214,19 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
         size: 8.5,
       });
       doc.moveDown(0.5);
+      // section title carries the SIMULATED badge → no per-cell (sim.) suffix
       simpleTable(
         doc,
-        ["Object", "Type", "Grade", "T1", "T2", "Calls (24m)", "Last exec", "Refs", "Disposition"],
-        [138, 34, 32, 22, 22, 56, 60, 28, 107],
+        ["Object", "Type", "Grade", "T1 · verified", "T2 · linked", "Calls (24m)", "Last exec", "Refs", "Disposition"],
+        [120, 34, 32, 47, 43, 52, 58, 28, 85],
         data.inventory.map((r) => [
           r.name,
           r.object_type,
           r.grade ?? "—",
           String(r.tier1_n),
           String(r.tier2_n),
-          r.call_count_24m === null ? "—" : `${r.call_count_24m}${r.usage_simulated ? " (sim.)" : ""}`,
-          r.last_executed ? `${String(r.last_executed).slice(0, 10)}${r.usage_simulated ? " (sim.)" : ""}` : "—",
+          r.call_count_24m === null ? "—" : String(r.call_count_24m),
+          r.last_executed ? String(r.last_executed).slice(0, 10) : "—",
           String(r.inbound_refs),
           r.disposition ? DISPOSITION_LABELS[r.disposition] ?? r.disposition : "ungraded",
         ])
@@ -237,7 +239,7 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
       h2(doc, `Tier 1 — machine-verified by deterministic validators (${t1.length})`);
       para(
         doc,
-        "Grouped by incompatibility rule. Every finding below was confirmed by the rule's deterministic validator on the cited line.",
+        "Grouped by incompatibility rule. Each block covers one S/4HANA change: what changed, SAP's own source for it, the replacement — then every affected location in this system's code. Every finding below was confirmed by the rule's deterministic validator on the cited line.",
         { color: MUTED, size: 8.5 }
       );
       const groups = new Map<string, ReportFindingRow[]>();
@@ -287,8 +289,11 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
         doc.moveDown(0.4);
         for (const f of list) {
           ensureRoom(doc, 30);
+          // Object · Finding · Category · Process areas · Location — the
+          // finding statement disambiguates two hits on the same object
           const chips = [categoryLabel(f.category), ...(f.process_areas ?? [])].join(" · ");
           doc.font("Helvetica-Bold").fontSize(9).fillColor(INK).text(f.object_name, { continued: true });
+          doc.font("Helvetica").fontSize(9).fillColor(INK).text(` — ${findingStatement(f)}`, { continued: true });
           doc.font("Helvetica").fontSize(8.5).fillColor(MUTED).text(`  (${chips})`);
           doc.moveDown(0.15);
           evidence(doc, f);
@@ -302,7 +307,7 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
       h2(doc, `Tier 2 — evidence-linked, needs expert review (${t2.length})`);
       para(
         doc,
-        "Grouped by object. Each citation was located verbatim in the stored source; the interpretation is not machine-verified.",
+        "Grouped by object. Each finding cites a real line located verbatim in the stored source; these findings are not tied to a specific verified SAP Note — that is exactly why they need expert confirmation.",
         { color: MUTED, size: 8.5 }
       );
       const groups = new Map<string, ReportFindingRow[]>();
