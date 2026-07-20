@@ -435,16 +435,21 @@ export default function ReportTab() {
           {/* CO-09 — object inventory & disposition: the working table (one
               row per object, incl. the retirement evidence columns) */}
           {data.run && data.inventory.length > 0 && (
-            <Card>
-              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
-                Object inventory &amp; disposition
-                {data.simulated_usage && (
-                  <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "2px 8px" }}>
-                    SIMULATED USAGE DATA
-                  </span>
-                )}
-              </h3>
-              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
+            <CollapsibleCard
+              primary
+              defaultOpen
+              title={
+                <>
+                  Object inventory &amp; disposition ({data.inventory.length} objects)
+                  {data.simulated_usage && (
+                    <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "2px 8px" }}>
+                      SIMULATED USAGE DATA
+                    </span>
+                  )}
+                </>
+              }
+            >
+              <p style={{ fontSize: 12, color: "#A49C95", marginTop: 0, marginBottom: 12 }}>
                 One row per object — the action list of this report. The disposition is derived by
                 fixed rule, never by judgment: zero calls in 24 months and zero inbound references
                 → Retire (dead code is deleted, not fixed — these rows are the retirement
@@ -511,35 +516,37 @@ export default function ReportTab() {
                   },
                 ]}
               />
-            </Card>
+            </CollapsibleCard>
           )}
 
           {/* 3 — Tier 1 grouped by rule */}
-          <Card>
-            <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
-              Tier 1 — machine-verified by deterministic validators
-            </h3>
-            <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-              Code that will not work in S/4HANA, confirmed by automated checks on the cited line —
-              {" "}{tiered(1).length} findings, grouped by incompatibility rule. Each block covers one
-              S/4HANA change: what changed, SAP&apos;s own source for it, the replacement — then every
-              affected location in this system&apos;s code.
+          <CollapsibleCard
+            primary
+            defaultOpen
+            title={`Tier 1 — machine-verified by deterministic validators (${tiered(1).length})`}
+          >
+            <p style={{ fontSize: 12, color: "#A49C95", marginTop: 0, marginBottom: 12 }}>
+              Code that will not work in S/4HANA, confirmed by automated checks on the cited line,
+              grouped by incompatibility rule. Each block covers one S/4HANA change: what changed,
+              SAP&apos;s own source for it, the replacement — then every affected location in this
+              system&apos;s code.
             </p>
             <Tier1Groups findings={tiered(1)} wsPath={wsPath} fileUrl={fileUrl} />
-          </Card>
+          </CollapsibleCard>
 
           {/* 4 — Tier 2 grouped by object */}
-          <Card>
-            <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
-              Tier 2 — evidence-linked, needs expert review
-            </h3>
-            <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-              Suspected issues a consultant should confirm — {tiered(2).length} findings, grouped by
-              object. Each finding cites a real line from the stored source; Tier-2 findings are not
-              tied to a specific SAP Note — that is exactly why they need expert confirmation.
+          <CollapsibleCard
+            primary
+            defaultOpen
+            title={`Tier 2 — evidence-linked, needs expert review (${tiered(2).length})`}
+          >
+            <p style={{ fontSize: 12, color: "#A49C95", marginTop: 0, marginBottom: 12 }}>
+              Suspected issues a consultant should confirm, grouped by object. Each finding cites a
+              real line from the stored source; Tier-2 findings are not tied to a specific SAP Note —
+              that is exactly why they need expert confirmation.
             </p>
             <Tier2Groups findings={tiered(2)} wsPath={wsPath} fileUrl={fileUrl} />
-          </Card>
+          </CollapsibleCard>
 
           {/* 5 — Tier 3 (appendix: never counted, never persisted) */}
           <CollapsibleCard
