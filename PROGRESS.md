@@ -30,6 +30,29 @@ SCMON/ST03N export and uploads the CSV, matched on object name. Smallest
 change that makes retirement analysis real for MVP clients without SAP
 connectivity; the RFC extractor tile remains the eventual product answer.
 
+## 2026-07-20 — one vocabulary for missing values (n/a · 0 · —)
+
+User flagged the Overview's usage tile: a five-line paragraph shouting
+"None" from a slot built for one line. Two problems, one real bug. The bug:
+"None" beside a COVERAGE label reads as a measured zero — nothing runs, all
+code dead — when the truth is the opposite, that nothing was measured. That
+distinction is load-bearing for this product ("0 retirement candidates" = we
+looked and found none; "n/a" = we could not look), and the codebase had been
+mixing "None", "n/a", "none available", "no usage data" and bare em-dashes
+across surfaces. New `lib/empty-values.ts` fixes the vocabulary at three
+cases — NOT_AVAILABLE "n/a" (input missing, always with the reason), a real
+"0", NO_VALUE "—" (no such value by nature, e.g. a table has no execution
+count) — and every surface now imports it: overview tiles, report snapshot
+stats + provenance line ("usage coverage n/a"), disposition tables (UI + MD +
+PDF), MD/PDF metadata rows, and the parse-rate fallbacks. The tile itself
+dropped to one line ("n/a · Usage coverage · No execution statistics —
+retirement analysis unavailable"); the ST03N/SCMON/UPL explanation stays
+where it is actionable (Connections) and where it is provenance (report
+methodology), instead of being restated on the landing page. Gates: unit
+81/81 · lint · tsc · build green · golden 27/27 (render.ts + data.ts
+touched). Deployed (83473a7, Ready) and verified live: tile is one line, long
+explainer gone, retirement stat reads n/a.
+
 ## 2026-07-20 — usage out of the run snapshot; starting a report never navigates
 
 (1) Run snapshot lost its "Usage data coverage" half-row: usage coverage is
