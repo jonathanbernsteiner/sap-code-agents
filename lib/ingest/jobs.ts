@@ -20,6 +20,7 @@ import { query } from "../db/client";
 import { extractWorkspace, type ParseInput } from "../parser/extract";
 import { clonedBranch, cloneRepo, listSourceFiles, normalizeWorkspaceName, validateGitUrl, workspaceNameForUrl } from "./git";
 import { insertWorkspaceGraph, planSummaryIds, summarizeStoredObjects, SUMMARY_CAP } from "./pipeline";
+import { generateSimulatedUsage } from "./simulated-usage";
 
 export const MAX_ABAP_FILES = 3000;
 export const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
@@ -41,13 +42,15 @@ export interface IngestionJob {
   summaries_done: number;
   workspace_id: string | null;
   company_id: string | null;
+  /** demo option: generate labeled SIMULATED usage after the graph is stored */
+  simulated_usage: boolean;
   created_at: string;
   updated_at: string;
 }
 
 const JOB_COLUMNS = `id, git_url, workspace_name, status, error, files_total, files_parsed,
   objects_total, edges_total, summaries_planned, summaries_done, workspace_id, company_id,
-  created_at, updated_at`;
+  simulated_usage, created_at, updated_at`;
 
 export async function getJob(id: string): Promise<IngestionJob | null> {
   const [job] = await query<IngestionJob>(
@@ -60,7 +63,8 @@ export async function getJob(id: string): Promise<IngestionJob | null> {
 export async function createJob(
   rawUrl: string,
   companyId: string,
-  customName?: string
+  customName?: string,
+  simulatedUsage = false
 ): Promise<{ job: IngestionJob } | { error: string }> {
   const validated = validateGitUrl(rawUrl);
   if (!validated.ok) return { error: validated.error };
@@ -106,8 +110,9 @@ export async function createJob(
   if (active) return { job: active };
 
   const [job] = await query<IngestionJob>(
-    `insert into ingestion_jobs (git_url, workspace_name, company_id) values ($1, $2, $3) returning ${JOB_COLUMNS}`,
-    [url, name, companyId]
+    `insert into ingestion_jobs (git_url, workspace_name, company_id, simulated_usage)
+     values ($1, $2, $3, $4) returning ${JOB_COLUMNS}`,
+    [url, name, companyId, simulatedUsage]
   );
   return { job };
 }
@@ -232,6 +237,9 @@ async function runIngestPhase(job: IngestionJob): Promise<void> {
     );
     createdWorkspaceId = ws.id;
     const { index, edgeCount } = await insertWorkspaceGraph(ws.id, result, new Map());
+    // demo option (explicit per-job flag): synthetic usage from the stored
+    // graph, labeled SIMULATED on every surface that shows it
+    if (job.simulated_usage) await generateSimulatedUsage(ws.id);
     const planned = await planSummaryIds(ws.id, SUMMARY_CAP);
 
     await update(job.id, {

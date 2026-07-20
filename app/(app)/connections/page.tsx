@@ -64,6 +64,7 @@ export default function ConnectSystemPage() {
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
+  const [simulatedUsage, setSimulatedUsage] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const effectiveName = name.trim() ? normalizedName(name) : derivedName(url);
@@ -76,7 +77,11 @@ export default function ConnectSystemPage() {
       const res = await fetch("/api/ingest", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url.trim(), ...(name.trim() ? { name: name.trim() } : {}) }),
+        body: JSON.stringify({
+          url: url.trim(),
+          ...(name.trim() ? { name: name.trim() } : {}),
+          simulatedUsage,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -149,6 +154,22 @@ export default function ConnectSystemPage() {
           {submitting ? "Starting…" : "Ingest"}
         </button>
       </div>
+      {/* demo option — a git repo carries no execution statistics, so usage
+          can only be real (RFC extractor, planned) or labeled-simulated */}
+      <label style={{ display: "flex", alignItems: "flex-start", gap: 8, marginTop: 12, cursor: "pointer" }}>
+        <input
+          type="checkbox"
+          checked={simulatedUsage}
+          onChange={(e) => setSimulatedUsage(e.target.checked)}
+          style={{ marginTop: 2, accentColor: "#F04E0D" }}
+        />
+        <span style={{ fontSize: 12, color: "#6E6660" }}>
+          <span style={{ fontWeight: 600, color: "#1B1817" }}>Generate simulated usage data (demo).</span>{" "}
+          A git repository carries no execution statistics, so retirement analysis has no real input.
+          This adds deterministic synthetic usage, labeled SIMULATED on every surface. Uncheck for a
+          real assessment — the report then states honestly that usage data is unavailable.
+        </span>
+      </label>
       {effectiveName && (
         <p style={{ fontSize: 11, color: "#A49C95", marginTop: 8, marginBottom: 0 }}>
           Will be created as{" "}
