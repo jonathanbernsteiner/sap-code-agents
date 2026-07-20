@@ -30,13 +30,16 @@ export async function GET(req: NextRequest) {
     await Promise.all([
       query<{
         objects: string; edges: string; accesses: string; parse_ok: string; usage_rows: string;
+        affected_objects: string;
       }>(
         `select
            (select count(*) from objects where workspace_id = $1) as objects,
            (select count(*) from call_edges where workspace_id = $1) as edges,
            (select count(*) from table_accesses where workspace_id = $1) as accesses,
            (select count(*) from objects where workspace_id = $1 and parse_status = 'ok') as parse_ok,
-           (select count(*) from usage_stats where workspace_id = $1) as usage_rows`,
+           (select count(*) from usage_stats where workspace_id = $1) as usage_rows,
+           (select count(distinct object_id) from findings
+             where workspace_id = $1 and tier in (1,2) and not suppressed) as affected_objects`,
         [ws.id]
       ),
       query<{ category: string | null; n: string }>(
@@ -128,6 +131,7 @@ export async function GET(req: NextRequest) {
       coverage_pct: total > 0 ? Math.round((100 * usageRows) / total) : 0,
     },
     findings_by_severity: severity.map((s) => ({ tier: s.tier, severity: s.severity, n: Number(s.n) })),
+    affected_objects: Number(header.affected_objects),
     retirement_candidates: usageRows > 0 ? Number(retirement.n) : null,
     // CO-09 dispositions, so the overview can show findings → grades → actions
     dispositions: Object.fromEntries(dispositionRows.map((d) => [d.disposition as string, Number(d.n)])),

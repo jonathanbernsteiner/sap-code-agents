@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Card from "../../../../../components/ui/Card";
-import GradeBar from "../../../../../components/ui/GradeBar";
+import RunSummary from "../../../../../components/RunSummary";
 import { NOT_AVAILABLE } from "../../../../../lib/empty-values";
 import ReportPipelineCard from "../../../../../components/ReportPipelineCard";
 import { useReportRun } from "../../../../../components/useReportRun";
@@ -31,8 +31,7 @@ interface Overview {
   usage: { rows: number; coverage_pct: number };
   findings_by_severity: { tier: number; severity: string; n: number }[];
   retirement_candidates: number | null;
-  /** CO-09 disposition counts — the third step of the derivation */
-  dispositions: Record<string, number>;
+  affected_objects: number;
   /** the report's deterministic disposition sentence — the overview's answer
    *  to "what do we actually do?" (null before the first run) */
   recommended_actions: string | null;
@@ -47,38 +46,6 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 const num = (v: number) => Number(v).toLocaleString("en-US");
-
-/** The five dispositions in escalation order, with what each one means. */
-const DISPOSITION_VIEW = [
-  { key: "retire", label: "Retire", hint: "Dead code — delete instead of migrating." },
-  { key: "redesign", label: "Redesign", hint: "Grade D: the construct is gone in S/4HANA." },
-  { key: "adapt", label: "Adapt", hint: "Grade C: machine-verified but adaptable." },
-  { key: "review", label: "Expert review", hint: "Grade B: evidence-linked findings to confirm." },
-  { key: "keep", label: "Keep", hint: "Grade A: no findings." },
-];
-
-/** Numbered step label inside the derivation card. */
-function BandLabel({ n, title }: { n: number; title: string }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-      <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 18, height: 18, borderRadius: 5, backgroundColor: "#F0EDE8", color: "#6E6660", fontSize: 11, fontWeight: 700 }}>
-        {n}
-      </span>
-      <span style={{ fontSize: 12.5, fontWeight: 600, color: "#1B1817" }}>{title}</span>
-    </div>
-  );
-}
-
-/** The rule that turns one step into the next — the link that was missing. */
-function Connector({ text }: { text: string }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "14px 0 12px 0" }}>
-      <span style={{ color: "#CC420B", fontSize: 13 }}>↓</span>
-      <span style={{ fontSize: 11.5, color: "#8A8178" }}>{text}</span>
-      <span style={{ flex: 1, height: 1, backgroundColor: "#EDE8E3" }} />
-    </div>
-  );
-}
 
 export default function OverviewTab() {
   const params = useParams<{ id: string }>();
@@ -124,8 +91,6 @@ export default function OverviewTab() {
   const { status, runActive, showPipeline, startRun, runError } = useReportRun(workspace, refresh);
 
   const gotoGrade = (grade: string) => router.push(wsPath("objects", `?grade=${encodeURIComponent(grade)}`));
-  const sev = (tier: number, severity: string) =>
-    data?.findings_by_severity.find((s) => s.tier === tier && s.severity === severity)?.n ?? 0;
   const tierTotal = (tier: number) =>
     (data?.findings_by_severity ?? []).filter((s) => s.tier === tier).reduce((a, s) => a + s.n, 0);
 
@@ -186,59 +151,28 @@ export default function OverviewTab() {
             </div>
           )}
 
-          {/* 2 — the derivation, in one card: findings roll up into a grade
-              per object, and each grade implies one action. Replaces the
-              separate grade + findings-summary cards, which showed the two
-              ends of this chain with nothing stating the link. */}
+          {/* 2 — the run's headline: total, the risk split, the evidence
+              behind it. Same component the report renders, so the two pages
+              cannot describe one run in two shapes. */}
           {data.run ? (
             <Card>
-              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
-                From findings to actions
-              </h3>
-              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 14 }}>
-                How the latest report run ({String(data.run.finished_at).slice(0, 16).replace("T", " ")})
-                reached its recommendation, in three deterministic steps. Nothing here is judgment: each
-                step is computed from the step before it.
-              </p>
-
-              <BandLabel n={1} title="Findings — what the run found in the code" />
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 6 }}>
-                <Stat label="Tier 1 — high severity" value={num(sev(1, "high"))} accent hint="Machine-verified by a deterministic validator on the cited line, and the construct is removed outright in S/4HANA." />
-                <Stat label="Tier 1 — medium severity" value={num(sev(1, "medium"))} hint="Machine-verified, but adaptable — behaviour changes rather than removal." />
-                <Stat label="Tier 2 — evidence-linked" value={num(tierTotal(2))} hint="The cited line is real and located verbatim; an expert must confirm the interpretation." />
-                <Stat
-                  label="Retirement candidates"
-                  value={data.retirement_candidates === null ? NOT_AVAILABLE : num(data.retirement_candidates)}
-                  hint="Objects with zero recorded executions and no inbound references — deletable instead of migratable."
-                />
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8, gap: 12, flexWrap: "wrap" }}>
+                <h3 style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>Migration risk</h3>
+                <span style={{ fontSize: 11, color: "#A49C95", fontFamily: "JetBrains Mono, monospace" }}>
+                  latest run {String(data.run.finished_at).slice(0, 16).replace("T", " ")}
+                </span>
               </div>
-
-              <Connector text="Each object takes the grade of its worst finding" />
-
-              <BandLabel n={2} title="Grades — one per object" />
-              <GradeBar grades={data.grades} onClick={gotoGrade} detailed />
-
-              <Connector text="Each grade implies one action — except dead code, which is retired whatever its grade" />
-
-              <BandLabel n={3} title="Actions — one per object" />
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))", gap: 10 }}>
-                {DISPOSITION_VIEW.map((d) => (
-                  <div key={d.key} style={{ background: "#FAF8F6", border: "1px solid #EDE8E3", borderRadius: 10, padding: "10px 12px" }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: "#6E6660" }}>{d.label}</div>
-                    <div style={{ fontSize: 22, fontWeight: 600, color: "#1B1817", lineHeight: 1.2 }}>
-                      {num(data.dispositions?.[d.key] ?? 0)}
-                    </div>
-                    <div style={{ fontSize: 11.5, color: "#8A8178", lineHeight: 1.45 }}>{d.hint}</div>
-                  </div>
-                ))}
-              </div>
-
-              {data.recommended_actions && (
-                <p style={{ fontSize: 13.5, fontWeight: 600, color: "#1B1817", lineHeight: 1.6, marginTop: 14, marginBottom: 12 }}>
-                  {data.recommended_actions}
-                </p>
-              )}
-              <div style={{ display: "flex", gap: 12 }}>
+              <RunSummary
+                totalObjects={data.header.objects}
+                grades={data.grades}
+                tier1={tierTotal(1)}
+                tier2={tierTotal(2)}
+                affectedObjects={data.affected_objects}
+                retirementCandidates={data.retirement_candidates}
+                recommendation={data.recommended_actions}
+                onGradeClick={gotoGrade}
+              />
+              <div style={{ display: "flex", gap: 12, marginTop: 12 }}>
                 <a href={wsPath("report")} style={{ fontSize: 13, fontWeight: 600, color: "#CC420B" }}>
                   Open full report →
                 </a>

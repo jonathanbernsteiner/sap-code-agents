@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import Card from "../../../../../components/ui/Card";
 import DataTable from "../../../../../components/ui/DataTable";
-import GradeBar from "../../../../../components/ui/GradeBar";
+import RunSummary from "../../../../../components/RunSummary";
 import CollapsibleCard from "../../../../../components/ui/CollapsibleCard";
 import ReportPipelineCard from "../../../../../components/ReportPipelineCard";
 import { useReportRun, type HistoryEntry } from "../../../../../components/useReportRun";
@@ -305,47 +305,18 @@ export default function ReportTab() {
                 )}
               </p>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 16 }}>
-                <Stat label="Tier 1 · machine-verified" value={snap.tiers["1"]} accent hint="Confirmed by a rule-specific deterministic validator on the cited line — a static check over the parsed stored source (code, not a language model). These will break in S/4HANA." />
-                <Stat label="Tier 2 · evidence-linked" value={snap.tiers["2"]} hint="The cited code line is real and located verbatim in the source; an expert must confirm the interpretation." />
-                <Stat label="Affected objects" value={snap.affected_objects} hint="Objects with at least one Tier-1 or Tier-2 finding." />
-                <Stat
-                  label="Retirement candidates"
-                  value={snap.retirement_candidates === null ? NOT_AVAILABLE : snap.retirement_candidates}
-                  hint="Unused objects you could delete instead of migrating."
-                />
-              </div>
-
-              <div style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "#6E6660", marginBottom: 2 }}>
-                  Migration risk grades
-                </div>
-                <p style={{ fontSize: 11, color: "#A49C95", margin: "0 0 8px 0" }}>
-                  A grade rolls up each object&apos;s findings above — worst finding wins: D = removed
-                  construct (redesign), C = machine-verified but adaptable, B = evidence-linked only,
-                  A = clean.
-                </p>
-                <GradeBar
-                  grades={{ ...snap.grades, Ungraded: snap.grades.Ungraded ?? 0 }}
-                  onClick={(g) => router.push(wsPath("objects", `?grade=${encodeURIComponent(g)}`))}
-                />
-              </div>
-
-              {/* usage coverage now sits in the provenance line above, with
-                  the other input-completeness numbers */}
-              <div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "#6E6660", marginBottom: 6 }}>
-                  Object categories
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 420 }}>
-                  {snap.categories.map((c) => (
-                    <div key={c.category ?? "none"} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                      <span style={{ color: "#6E6660" }}>{categoryLabel(c.category)}</span>
-                      <span style={{ fontWeight: 600 }}>{Number(c.n).toLocaleString("en-US")}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              {/* identical to the Overview's card — one component, so the
+                  same run is never described in two shapes */}
+              <RunSummary
+                totalObjects={data.run.objects_analyzed ?? snap.total_objects}
+                grades={{ ...snap.grades, Ungraded: snap.grades.Ungraded ?? 0 }}
+                tier1={snap.tiers["1"]}
+                tier2={snap.tiers["2"]}
+                affectedObjects={snap.affected_objects}
+                retirementCandidates={snap.retirement_candidates}
+                recommendation={data.recommended_actions}
+                onGradeClick={(g) => router.push(wsPath("objects", `?grade=${encodeURIComponent(g)}`))}
+              />
             </CollapsibleCard>
           )}
 
@@ -528,18 +499,6 @@ export default function ReportTab() {
 }
 
 type FileUrlFn = (path: string | null, line?: number | null) => string | null;
-
-function Stat({ label, value, accent, hint }: { label: string; value: number | string; accent?: boolean; hint?: string }) {
-  return (
-    <div>
-      <div style={{ fontSize: 22, fontWeight: 600, color: accent ? "#CC420B" : "#1B1817" }}>
-        {typeof value === "number" ? Number(value).toLocaleString("en-US") : value}
-      </div>
-      <div style={{ fontSize: 12, color: "#6E6660" }}>{label}</div>
-      {hint && <div style={{ fontSize: 11, color: "#A49C95", marginTop: 3, lineHeight: 1.45 }}>{hint}</div>}
-    </div>
-  );
-}
 
 function ObjectLink({ name, wsPath }: { name: string; wsPath: (tab: string, qs?: string) => string }) {
   return (
