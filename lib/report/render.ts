@@ -21,6 +21,7 @@ import {
   type ReportFindingRow,
 } from "./data";
 import { findingStatement } from "./finding-title";
+import { NOT_AVAILABLE, NO_VALUE } from "../empty-values";
 
 const CATEGORY_LABELS: Record<string, string> = {
   abap: "ABAP programs & classes",
@@ -37,7 +38,7 @@ export { methodologyParagraphs, SIMPL_LIST_URL } from "./methodology";
 import { methodologyParagraphs } from "./methodology";
 
 function usageStatus(data: ReportData): string {
-  if (!data.has_usage_data) return "none available";
+  if (!data.has_usage_data) return `${NOT_AVAILABLE} — no execution statistics for this system`;
   return data.simulated_usage ? "present — SIMULATED (synthetic usage data, deterministic model)" : "present";
 }
 
@@ -54,7 +55,7 @@ export function metadataSnapshotPairs(data: ReportData, opts: { mdLinks?: boolea
     ["System", data.workspace],
     ["Source", source],
     ["Generated at", data.run ? new Date(data.run.finished_at).toISOString() : "no report run recorded"],
-    ["Report run ID", data.run?.id ?? "n/a"],
+    ["Report run ID", data.run?.id ?? NOT_AVAILABLE],
     ["Objects analyzed", String(data.run?.objects_analyzed ?? data.headline.total_objects)],
     ["Parse success rate", data.headline.parse_rate],
   ];
@@ -72,13 +73,13 @@ export function metadataSnapshotPairs(data: ReportData, opts: { mdLinks?: boolea
     [
       "Usage data",
       snap.usage.rows === 0
-        ? "none available"
+        ? `${NOT_AVAILABLE} — no execution statistics for this system`
         : `${snap.usage.coverage_pct}% coverage (${snap.usage.rows} of ${snap.total_objects} objects)${sim}`,
     ],
     ["Object categories", snap.categories.map((c) => `${categoryLabel(c.category)}: ${c.n}`).join(" · ")],
     [
       `Retirement candidates${snap.usage.simulated ? " (simulated usage)" : ""}`,
-      snap.retirement_candidates === null ? "n/a — no usage data" : String(snap.retirement_candidates),
+      snap.retirement_candidates === null ? `${NOT_AVAILABLE} — no usage data` : String(snap.retirement_candidates),
     ]
   );
   if (data.findings_in_retirement && data.findings_in_retirement.tier1 + data.findings_in_retirement.tier2 > 0) {
@@ -228,10 +229,10 @@ function inventorySection(data: ReportData): string | null {
   // unsuffixed — one label per table, not one per cell
   const rows = data.inventory
     .map((r) => {
-      const usage = r.call_count_24m === null ? "—" : String(r.call_count_24m);
-      const lastExec = r.last_executed ? String(r.last_executed).slice(0, 10) : "—";
+      const usage = r.call_count_24m === null ? NO_VALUE : String(r.call_count_24m);
+      const lastExec = r.last_executed ? String(r.last_executed).slice(0, 10) : NO_VALUE;
       const disposition = r.disposition ? DISPOSITION_LABELS[r.disposition] ?? r.disposition : "ungraded";
-      return `| ${r.name} | ${r.object_type} | ${(r.process_areas ?? []).join("; ") || "—"} | ${r.grade ?? "—"} | ${r.tier1_n} | ${r.tier2_n} | ${usage} | ${lastExec} | ${r.inbound_refs} | ${disposition} |`;
+      return `| ${r.name} | ${r.object_type} | ${(r.process_areas ?? []).join("; ") || NO_VALUE} | ${r.grade ?? NO_VALUE} | ${r.tier1_n} | ${r.tier2_n} | ${usage} | ${lastExec} | ${r.inbound_refs} | ${disposition} |`;
     })
     .join("\n");
   return (

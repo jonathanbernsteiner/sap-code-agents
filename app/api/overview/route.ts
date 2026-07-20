@@ -7,6 +7,7 @@
 import { NextRequest } from "next/server";
 import { requireUser, resolveWorkspaceForCompany } from "../../../lib/auth/server";
 import { query } from "../../../lib/db/client";
+import { NOT_AVAILABLE } from "../../../lib/empty-values";
 import { recommendedActionsFromCounts } from "../../../lib/report/data";
 
 export const runtime = "nodejs";
@@ -117,7 +118,7 @@ export async function GET(req: NextRequest) {
       edges: Number(header.edges),
       table_accesses: Number(header.accesses),
       parse_ok: parseOk,
-      parse_rate: total > 0 ? `${((100 * parseOk) / total).toFixed(2)}%` : "n/a",
+      parse_rate: total > 0 ? `${((100 * parseOk) / total).toFixed(2)}%` : NOT_AVAILABLE,
       categories: categories.map((c) => ({ category: c.category, n: Number(c.n) })),
     },
     run: run ?? null,

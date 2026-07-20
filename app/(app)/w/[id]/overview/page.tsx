@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Card from "../../../../../components/ui/Card";
 import GradeBar from "../../../../../components/ui/GradeBar";
+import { NOT_AVAILABLE } from "../../../../../lib/empty-values";
 import ReportPipelineCard from "../../../../../components/ReportPipelineCard";
 import { useReportRun } from "../../../../../components/useReportRun";
 
@@ -122,10 +123,14 @@ export default function OverviewTab() {
                   complete the INPUT is, not what was found. Stated in both
                   states so a missing retirement analysis is never silent. */}
               {data.usage.rows === 0 ? (
+                // "n/a", never "None": next to a coverage label "None" reads
+                // as a measured zero — nothing runs — instead of "we have no
+                // measurements". The why lives on Connections and in the
+                // report's methodology, not repeated here.
                 <Stat
                   label="Usage coverage"
-                  value="None"
-                  hint="Retirement analysis unavailable. Execution statistics come from the SAP system itself (ST03N / SCMON / UPL); a source repository carries none, and nothing is estimated in their absence."
+                  value={NOT_AVAILABLE}
+                  hint="No execution statistics — retirement analysis unavailable."
                 />
               ) : (
                 <Stat
@@ -245,7 +250,7 @@ export default function OverviewTab() {
                 <Stat label="Tier 2 — evidence-linked" value={num(tierTotal(2))} hint="Cited code evidence located verbatim; needs expert review to confirm." />
                 <Stat
                   label="Retirement candidates"
-                  value={data.retirement_candidates === null ? "n/a" : num(data.retirement_candidates)}
+                  value={data.retirement_candidates === null ? NOT_AVAILABLE : num(data.retirement_candidates)}
                   hint="Objects with zero recorded production usage — candidates to delete instead of migrate."
                 />
               </div>

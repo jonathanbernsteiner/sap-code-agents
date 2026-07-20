@@ -20,6 +20,7 @@ import { useReportRun, type HistoryEntry } from "../../../../../components/useRe
 import { buildRepoFileUrl, isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../../lib/source-links";
 import { methodologyParagraphs } from "../../../../../lib/report/methodology";
 import { findingStatement } from "../../../../../lib/report/finding-title";
+import { NOT_AVAILABLE, NO_VALUE } from "../../../../../lib/empty-values";
 
 interface Finding {
   object_name: string;
@@ -283,7 +284,7 @@ export default function ReportTab() {
                 · {data.run.objects_analyzed ?? snap.total_objects} objects analyzed · parse success {data.headline.parse_rate}
                 {" · "}
                 {snap.usage.rows === 0 ? (
-                  "no usage data"
+                  `usage coverage ${NOT_AVAILABLE}`
                 ) : (
                   <>
                     usage coverage {snap.usage.coverage_pct}% ({snap.usage.rows} of {snap.total_objects} objects)
@@ -302,7 +303,7 @@ export default function ReportTab() {
                 <Stat label="Affected objects" value={snap.affected_objects} hint="Objects with at least one Tier-1 or Tier-2 finding." />
                 <Stat
                   label="Retirement candidates"
-                  value={snap.retirement_candidates === null ? "n/a" : snap.retirement_candidates}
+                  value={snap.retirement_candidates === null ? NOT_AVAILABLE : snap.retirement_candidates}
                   hint="Unused objects you could delete instead of migrating."
                 />
               </div>
@@ -391,7 +392,7 @@ export default function ReportTab() {
                     ),
                   },
                   { header: "Type", render: (r) => r.object_type, nowrap: true },
-                  { header: "Grade", render: (r) => r.grade ?? "—", nowrap: true },
+                  { header: "Grade", render: (r) => r.grade ?? NO_VALUE, nowrap: true },
                   { header: "Tier 1 · machine-verified", render: (r) => String(r.tier1_n), nowrap: true },
                   { header: "Tier 2 · evidence-linked", render: (r) => String(r.tier2_n), nowrap: true },
                   {
@@ -399,12 +400,12 @@ export default function ReportTab() {
                     // per-cell suffix
                     header: "Calls (24m)",
                     render: (r) =>
-                      r.call_count_24m === null ? "—" : Number(r.call_count_24m).toLocaleString("en-US"),
+                      r.call_count_24m === null ? NO_VALUE : Number(r.call_count_24m).toLocaleString("en-US"),
                     nowrap: true,
                   },
                   {
                     header: "Last executed",
-                    render: (r) => (r.last_executed ? String(r.last_executed).slice(0, 10) : "—"),
+                    render: (r) => (r.last_executed ? String(r.last_executed).slice(0, 10) : NO_VALUE),
                     nowrap: true,
                   },
                   { header: "Inbound refs", render: (r) => String(r.inbound_refs), nowrap: true },
@@ -710,7 +711,7 @@ function Tier1Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPat
                   { header: "Category", render: (f) => categoryLabel(f.category), nowrap: true },
                   {
                     header: "Process areas",
-                    render: (f) => ((f.process_areas ?? []).length > 0 ? (f.process_areas ?? []).join(" · ") : "—"),
+                    render: (f) => ((f.process_areas ?? []).length > 0 ? (f.process_areas ?? []).join(" · ") : NO_VALUE),
                   },
                   {
                     header: "Location",
@@ -718,7 +719,7 @@ function Tier1Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPat
                       f.evidence_file ? (
                         <FileRef file={f.evidence_file} line={f.evidence_line} url={fileUrl(f.evidence_file, f.evidence_line)} />
                       ) : (
-                        "—"
+                        NO_VALUE
                       ),
                     nowrap: true,
                   },
@@ -775,7 +776,7 @@ function Tier2Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPat
                           {f.sap_note}
                         </a>
                       ) : (
-                        "—"
+                        NO_VALUE
                       ),
                     nowrap: true,
                   },
@@ -792,7 +793,7 @@ function Tier2Groups({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPat
                           )}
                         </>
                       ) : (
-                        "—"
+                        NO_VALUE
                       ),
                     nowrap: true,
                   },
@@ -901,7 +902,7 @@ function FindingsRegister({ findings, wsPath, fileUrl }: { findings: Finding[]; 
                   {f.sap_note}
                 </a>
               ) : (
-                "—"
+                NO_VALUE
               ),
             nowrap: true,
           },
@@ -911,7 +912,7 @@ function FindingsRegister({ findings, wsPath, fileUrl }: { findings: Finding[]; 
               f.evidence_file ? (
                 <FileRef file={f.evidence_file} line={f.evidence_line} url={fileUrl(f.evidence_file, f.evidence_line)} />
               ) : (
-                "—"
+                NO_VALUE
               ),
             nowrap: true,
           },

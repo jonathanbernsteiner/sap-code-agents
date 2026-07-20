@@ -17,6 +17,7 @@
  * Tier 2/3 by object.
  */
 import { query } from "../db/client";
+import { NOT_AVAILABLE } from "../empty-values";
 import {
   buildFallbackSummary,
   computeSnapshot,
@@ -345,7 +346,7 @@ export async function getReportData(
       affected_objects: Number(headline.affected),
       total_objects: total,
       parse_ok: parseOk,
-      parse_rate: total > 0 ? `${((100 * parseOk) / total).toFixed(2)}%` : "n/a",
+      parse_rate: total > 0 ? `${((100 * parseOk) / total).toFixed(2)}%` : NOT_AVAILABLE,
     },
     findings,
     retirement,

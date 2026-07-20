@@ -24,6 +24,7 @@ import {
   methodologyParagraphs,
 } from "./render";
 import { findingStatement } from "./finding-title";
+import { NO_VALUE } from "../empty-values";
 
 const INK = "#1B1817";
 const MUTED = "#6E6660";
@@ -226,11 +227,11 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
         data.inventory.map((r) => [
           r.name,
           r.object_type,
-          r.grade ?? "—",
+          r.grade ?? NO_VALUE,
           String(r.tier1_n),
           String(r.tier2_n),
-          r.call_count_24m === null ? "—" : String(r.call_count_24m),
-          r.last_executed ? String(r.last_executed).slice(0, 10) : "—",
+          r.call_count_24m === null ? NO_VALUE : String(r.call_count_24m),
+          r.last_executed ? String(r.last_executed).slice(0, 10) : NO_VALUE,
           String(r.inbound_refs),
           r.disposition ? DISPOSITION_LABELS[r.disposition] ?? r.disposition : "ungraded",
         ])
