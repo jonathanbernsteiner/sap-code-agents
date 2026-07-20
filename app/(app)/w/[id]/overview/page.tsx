@@ -28,6 +28,9 @@ interface Overview {
   usage: { rows: number; coverage_pct: number };
   findings_by_severity: { tier: number; severity: string; n: number }[];
   retirement_candidates: number | null;
+  /** the report's deterministic disposition sentence — the overview's answer
+   *  to "what do we actually do?" (null before the first run) */
+  recommended_actions: string | null;
   process_areas: { process_area: string; n: number }[];
 }
 
@@ -226,6 +229,11 @@ export default function OverviewTab() {
                   hint="Objects with zero recorded production usage — candidates to delete instead of migrate."
                 />
               </div>
+              {data.recommended_actions && (
+                <p style={{ fontSize: 13.5, fontWeight: 600, color: "#1B1817", lineHeight: 1.6, marginTop: 0, marginBottom: 12 }}>
+                  {data.recommended_actions}
+                </p>
+              )}
               <div style={{ display: "flex", gap: 12 }}>
                 <a href={wsPath("report")} style={{ fontSize: 13, fontWeight: 600, color: "#CC420B" }}>
                   Open full report →

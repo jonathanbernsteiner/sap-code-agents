@@ -109,6 +109,18 @@ export function buildRecommendedActions(
   for (const row of inventory) {
     if (row.disposition) counts.set(row.disposition, (counts.get(row.disposition) ?? 0) + 1);
   }
+  return recommendedActionsFromCounts(counts, netOfRetirement);
+}
+
+/**
+ * The template itself, over raw disposition counts — so the overview can
+ * render the identical sentence from a SQL aggregate without assembling a
+ * full inventory. One implementation, no drift between surfaces.
+ */
+export function recommendedActionsFromCounts(
+  counts: Map<string, number>,
+  netOfRetirement: { tier1: number; tier2: number } | null
+): string | null {
   if (counts.size === 0) return null;
   const parts: string[] = [];
   for (const d of DISPOSITION_ORDER) {
