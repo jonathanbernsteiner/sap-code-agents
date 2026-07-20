@@ -1,5 +1,28 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## 2026-07-20 — object categories derived at ingest (GitHub systems)
+
+User's own GitHub-ingested `demo-manufacturing` showed "Uncategorized 13" and
+no usage data. Diagnosis: categories came ONLY from the fixture manifest —
+the ingest path passed an empty map (jobs.ts) — while usage absence is
+CORRECT (execution statistics live in the SAP system, not in a repo; the app
+states the condition instead of estimating). Fix: `deriveCategory(type,
+name)` in lib/ingest/pipeline.ts (CLAS/PROG/FUGR → abap, TABL →
+custom_table, INTF → interface, ENHO/SMOD + ZX* user-exit includes →
+enhancement, unknown → null, manifest still overrides), applied in the
+insertObjects INSERT; migration 015 backfills existing null categories with
+the same SQL mapping. Gates: unit 81/81 (+6 derive-category tests) · lint ·
+tsc · build green. Migration applied to prod (demo-manufacturing now
+9 abap / 2 custom_table / 1 enhancement [ZXMBCU01 via ZX heuristic] /
+1 interface — identical to the fixture's manifest categorization; abap2xlsx
++ abapGit backfilled too, 1 honest null in abapGit), demo-manufacturing
+report re-run (b9662031, 9/9 spot-check) so the frozen snapshot carries the
+categories, deployed (9505423, Ready), live-verified: overview + snapshot
+both show the four categories, enhancement risk note renders, no
+"Uncategorized". Golden not re-run: ingest/category path only, report
+generator untouched (example-manufacturer categories were already
+manifest-set).
+
 ## 2026-07-20 — findings readability pass + final consistency items
 
 Combined readability spec executed on the finding sections. Tier 1: the
