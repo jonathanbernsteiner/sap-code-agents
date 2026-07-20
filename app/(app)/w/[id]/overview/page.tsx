@@ -6,10 +6,12 @@
  * SQL-computed by /api/overview; grades come from the object_risk_grades view.
  * The workspace comes from the /w/[id] route — no picker here.
  */
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Card from "../../../../../components/ui/Card";
 import GradeBar from "../../../../../components/ui/GradeBar";
+import ReportPipelineCard from "../../../../../components/ReportPipelineCard";
+import { useReportRun } from "../../../../../components/useReportRun";
 
 interface Overview {
   workspace: string;
@@ -52,27 +54,39 @@ export default function OverviewTab() {
 
   const wsPath = (tab: string, qs = "") => `/w/${encodeURIComponent(workspace)}/${tab}${qs}`;
 
+  // seq-guard: a slow response for a previously selected workspace must not
+  // paint over the current one; a network failure shows an error instead of
+  // loading forever
+  const loadSeq = useRef(0);
+  const loadOverview = useCallback(
+    (clear = false) => {
+      if (!workspace) return;
+      const seq = ++loadSeq.current;
+      if (clear) {
+        setData(null);
+        setLoadError(false);
+      }
+      fetch(`/api/overview?workspace=${encodeURIComponent(workspace)}`)
+        .then((r) => r.json())
+        .then((d) => {
+          if (seq !== loadSeq.current) return;
+          if (d.error) setLoadError(true);
+          else setData(d);
+        })
+        .catch(() => {
+          if (seq === loadSeq.current) setLoadError(true);
+        });
+    },
+    [workspace]
+  );
+
   useEffect(() => {
-    if (!workspace) return;
-    // cancelled-guard: fast workspace switches must not paint a stale
-    // response; a network failure shows an error instead of loading forever
-    let cancelled = false;
-    setData(null);
-    setLoadError(false);
-    fetch(`/api/overview?workspace=${encodeURIComponent(workspace)}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (cancelled) return;
-        if (d.error) setLoadError(true);
-        else setData(d);
-      })
-      .catch(() => {
-        if (!cancelled) setLoadError(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [workspace]);
+    loadOverview(true);
+  }, [loadOverview]);
+
+  // a run can be started from here and is watched here — no tab hop
+  const refresh = useCallback(() => loadOverview(), [loadOverview]);
+  const { status, runActive, showPipeline, startRun, runError } = useReportRun(workspace, refresh);
 
   const gotoGrade = (grade: string) => router.push(wsPath("objects", `?grade=${encodeURIComponent(grade)}`));
   const sev = (tier: number, severity: string) =>
@@ -124,6 +138,15 @@ export default function OverviewTab() {
             </div>
           </Card>
 
+          {showPipeline && status && (
+            <ReportPipelineCard status={status} linkToReport={wsPath("report")} />
+          )}
+          {runError && (
+            <div style={{ fontSize: 13, color: "#CC420B", backgroundColor: "#FCEDE4", border: "1px solid #F6D9CB", borderRadius: 8, padding: "10px 12px" }}>
+              {runError}
+            </div>
+          )}
+
           {/* 2 — risk grade distribution (or the empty-state CTA) */}
           {data.run ? (
             <Card>
@@ -143,11 +166,17 @@ export default function OverviewTab() {
                 Risk grades and the findings summary appear after the first report run analyzes this system.
               </p>
               <button
-                onClick={() => router.push(wsPath("report"))}
-                style={{ fontSize: 13, fontWeight: 600, color: "#FFFFFF", backgroundColor: "#F04E0D", border: "none", borderRadius: 8, padding: "10px 18px", cursor: "pointer", fontFamily: "inherit" }}
+                onClick={startRun}
+                disabled={runActive || data.kind === "example"}
+                style={{ fontSize: 13, fontWeight: 600, color: "#FFFFFF", backgroundColor: runActive || data.kind === "example" ? "#A49C95" : "#F04E0D", border: "none", borderRadius: 8, padding: "10px 18px", cursor: runActive || data.kind === "example" ? "default" : "pointer", fontFamily: "inherit" }}
               >
-                Run migration report
+                {runActive ? "Report running…" : "Run migration report"}
               </button>
+              {data.kind === "example" && (
+                <p style={{ fontSize: 12, color: "#A49C95", marginTop: 8, marginBottom: 0 }}>
+                  Example systems are refreshed by the operator.
+                </p>
+              )}
             </Card>
           )}
 

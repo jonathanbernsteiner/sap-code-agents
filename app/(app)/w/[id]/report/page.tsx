@@ -15,7 +15,8 @@ import Card from "../../../../../components/ui/Card";
 import DataTable from "../../../../../components/ui/DataTable";
 import GradeBar from "../../../../../components/ui/GradeBar";
 import CollapsibleCard from "../../../../../components/ui/CollapsibleCard";
-import PipelineStages, { type StageView } from "../../../../../components/PipelineStages";
+import ReportPipelineCard from "../../../../../components/ReportPipelineCard";
+import { useReportRun, type HistoryEntry } from "../../../../../components/useReportRun";
 import { buildRepoFileUrl, isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../../lib/source-links";
 import { methodologyParagraphs } from "../../../../../lib/report/methodology";
 import { findingStatement } from "../../../../../lib/report/finding-title";
@@ -59,32 +60,6 @@ interface RunSnapshot {
   usage: { rows: number; coverage_pct: number; simulated: boolean };
   categories: { category: string | null; n: number }[];
   retirement_candidates: number | null;
-}
-
-interface HistoryEntry {
-  id: string;
-  stage: string;
-  started_at: string;
-  finished_at: string | null;
-  objects_analyzed: number | null;
-  error: string | null;
-  tier1: number | null;
-  tier2: number | null;
-  retirement: number | null;
-}
-
-interface RunStatus {
-  run: {
-    id: string;
-    stage: "queued" | "analyzing" | "validating" | "rendering" | "done" | "failed";
-    failed_stage: string | null;
-    objects_analyzed: number | null;
-    objects_done: number;
-    analyze_total: number | null;
-    error: string | null;
-  } | null;
-  tiers?: Record<string, number>;
-  history?: HistoryEntry[];
 }
 
 interface ReportData {
@@ -138,8 +113,6 @@ const DISPOSITION_STYLES: Record<string, { label: string; color: string; backgro
   keep: { label: "Keep", color: "#A49C95", backgroundColor: "#FAF8F5" },
 };
 
-const ACTIVE_STAGES = ["queued", "analyzing", "validating", "rendering"];
-
 const CATEGORY_LABELS: Record<string, string> = {
   abap: "ABAP programs & classes",
   enhancement: "Enhancements",
@@ -153,9 +126,7 @@ export default function ReportTab() {
   const router = useRouter();
   const selected = decodeURIComponent(params.id);
   const [data, setData] = useState<ReportData | null>(null);
-  const [runStatus, setRunStatus] = useState<RunStatus | null>(null);
   const [debug, setDebug] = useState(false);
-  const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const wsPath = (tab: string, qs = "") => `/w/${encodeURIComponent(selected)}/${tab}${qs}`;
 
@@ -177,65 +148,21 @@ export default function ReportTab() {
       .catch(() => {});
   }, [selected, debug]);
 
-  const [pollNonce, setPollNonce] = useState(0);
-  const [runError, setRunError] = useState<string | null>(null);
-
-  // CO-06 — poll the latest run's pipeline stage while it is active; when it
-  // finishes, reload the report below it. startRun() bumps pollNonce to
-  // restart this effect after triggering a run.
-  useEffect(() => {
-    if (!selected) return;
-    let stopped = false;
-    let wasActive = false;
-    async function poll() {
-      if (stopped) return;
-      try {
-        const res = await fetch(`/api/report/run?workspace=${encodeURIComponent(selected)}`);
-        const status: RunStatus = await res.json();
-        if (stopped) return;
-        setRunStatus(status);
-        const active = !!status.run && ACTIVE_STAGES.includes(status.run.stage);
-        if (wasActive && status.run?.stage === "done") loadReport();
-        wasActive = active;
-        if (active) pollTimer.current = setTimeout(poll, 1500);
-      } catch {
-        pollTimer.current = setTimeout(poll, 3000);
-      }
-    }
-    poll();
-    return () => {
-      stopped = true;
-      if (pollTimer.current) clearTimeout(pollTimer.current);
-    };
-  }, [selected, loadReport, pollNonce]);
+  // CO-06 — the run is started and watched through the shared hook, so the
+  // Overview and this tab behave identically; when it finishes, reload the
+  // report rendered below it.
+  const { status: runStatus, runActive, showPipeline, startRun, runError } = useReportRun(
+    selected,
+    loadReport
+  );
 
   useEffect(() => {
     if (!selected) return;
     setData(null);
-    setRunStatus(null);
-    setRunError(null);
     loadReport();
   }, [selected, debug, loadReport]);
 
-  const startRun = async () => {
-    if (!selected) return;
-    setRunError(null);
-    const res = await fetch("/api/report/run", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ workspace: selected }),
-    });
-    if (res.status === 202 || res.status === 409) {
-      setPollNonce((n) => n + 1); // restart the polling effect
-    } else {
-      const body = await res.json().catch(() => ({}));
-      setRunError(body.error ?? "could not start the report run");
-    }
-  };
-
   const tiered = (t: number) => (data?.findings ?? []).filter((f) => f.tier === t);
-  const runActive = !!runStatus?.run && ACTIVE_STAGES.includes(runStatus.run.stage);
-  const showPipeline = !!runStatus?.run && (runActive || runStatus.run.stage === "failed");
   const snap = data?.snapshot ?? null;
   // file:line citations deep-link into the repo for ingested systems only —
   // fixture systems have no public file URLs
@@ -291,19 +218,7 @@ export default function ReportTab() {
 
       {/* CO-06 — live pipeline while a run is active; a failed run keeps its
           failing stage + error visible */}
-      {showPipeline && runStatus?.run && (
-        <Card className="print:hidden">
-          <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Report pipeline</h3>
-          <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-            {runStatus.run.stage === "queued"
-              ? "Starting…"
-              : runStatus.run.stage === "failed"
-                ? "The last report run failed."
-                : "Generating the migration report — this page updates live."}
-          </p>
-          <PipelineStages stages={reportStages(runStatus)} />
-        </Card>
-      )}
+      {showPipeline && runStatus && <ReportPipelineCard status={runStatus} />}
 
       {!data && <Card><p style={{ fontSize: 14, color: "#A49C95" }}>Loading…</p></Card>}
 
@@ -608,46 +523,6 @@ export default function ReportTab() {
       )}
     </div>
   );
-}
-
-/** Map the persisted run stage + counters onto the 3 pipeline cards. */
-function reportStages(status: RunStatus): StageView[] {
-  const run = status.run!;
-  const tiers = status.tiers ?? {};
-  const tierTotal = (tiers["1"] ?? 0) + (tiers["2"] ?? 0) + (tiers["3"] ?? 0);
-  const pos = { queued: 0, analyzing: 1, validating: 2, rendering: 3, done: 4, failed: -1 }[run.stage];
-  const failedPos =
-    run.stage === "failed"
-      ? ({ queued: 1, analyzing: 1, validating: 2, rendering: 3 } as Record<string, number>)[run.failed_stage ?? "analyzing"] ?? 1
-      : null;
-
-  const mk = (key: string, title: string, stagePos: number, runningDetail: string, doneDetail: string): StageView => {
-    if (failedPos !== null) {
-      if (stagePos === failedPos) return { key, title, status: "failed", error: run.error ?? "unknown error" };
-      return stagePos < failedPos ? { key, title, status: "done", detail: doneDetail } : { key, title, status: "pending" };
-    }
-    if (pos > stagePos) return { key, title, status: "done", detail: doneDetail };
-    if (pos === stagePos) return { key, title, status: "running", detail: runningDetail };
-    return { key, title, status: "pending" };
-  };
-
-  return [
-    mk(
-      "analyze",
-      "Analyze",
-      1,
-      run.analyze_total != null ? `Analyzing objects… ${run.objects_done} of ${run.analyze_total}` : "Analyzing objects…",
-      run.analyze_total != null ? `${run.analyze_total} objects analyzed` : "analysis complete"
-    ),
-    mk(
-      "validate",
-      "Validate",
-      2,
-      "Running deterministic validators…",
-      tierTotal > 0 ? `Tier 1: ${tiers["1"] ?? 0} · Tier 2: ${tiers["2"] ?? 0}` : "validators complete"
-    ),
-    mk("deliver", "Deliver", 3, "Rendering report + executive summary…", "report ready below"),
-  ];
 }
 
 type FileUrlFn = (path: string | null, line?: number | null) => string | null;
