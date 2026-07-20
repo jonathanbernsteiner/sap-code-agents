@@ -30,6 +30,38 @@ SCMON/ST03N export and uploads the CSV, matched on object name. Smallest
 change that makes retirement analysis real for MVP clients without SAP
 connectivity; the RFC extractor tile remains the eventual product answer.
 
+## 2026-07-20 — usage card folded into the stats; runs start and finish on the Overview
+
+Two user calls, both about the landing tab carrying its weight.
+
+(1) The standalone "Usage data coverage" card was half a page of explanation
+wrapped around a null for every repo-ingested system. Cut it — but not the
+fact: usage coverage is an INPUT-completeness metric, same species as parse
+success, so it moved into the System overview stats (fifth tile, auto-fit
+grid, SIMULATED badge support added to `Stat`). Stated in both states, so a
+missing retirement analysis is never silent — the alternative (render the
+card only when usage exists) would have made the absence invisible and the
+layout change shape per client. Object categories now pairs with Process
+coverage in the two-column grid, exactly the layout the user sketched, and
+the grid falls back to one column when no process areas exist.
+
+(2) Report runs were a Report-tab concern: starting one from anywhere
+redirected you there to watch "analyzing 3 of 13". Now the run is a
+workspace-level concern — `components/useReportRun.ts` (poll cadence, stage
+mapping, start, failure handling) plus `components/ReportPipelineCard.tsx`
+back BOTH tabs; the Overview's empty-state button starts the run in place,
+shows the live pipeline under the ingestion stats, and refreshes itself when
+the run finishes. The Report tab kept its behaviour but dropped its private
+copies of the run types, the poll effect and `reportStages` — one
+implementation, no drift. Gates: unit 81/81 · lint · tsc · build green
+(UI-only; exports and the generator untouched, golden not re-run). Deployed
+(d370254 + a9c5f31, both Ready) and verified end to end on production with a
+throwaway ingest: clicked Run migration report on the Overview → stayed on
+/overview, pipeline card appeared with Analyze/Validate/Deliver and live
+"Analyzing objects…", button read "Report running…", and when the run
+finished the pipeline disappeared and grades + findings summary +
+recommendation line rendered in place. Test workspace deleted afterwards.
+
 ## 2026-07-20 — every section below the summary folds (defaults unchanged)
 
 User asked why Tier 1 / Tier 2 / the disposition table were not foldable like
