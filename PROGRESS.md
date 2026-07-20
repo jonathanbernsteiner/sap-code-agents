@@ -1,5 +1,34 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## 2026-07-20 — overview answers "what do we do"; one collapse pattern
+
+Two user-requested items. (1) The overview stated risk but never the action:
+its findings-summary card now closes with the REPORT'S OWN deterministic
+disposition sentence. `buildRecommendedActions` was split so the template
+lives in `recommendedActionsFromCounts(counts, netOfRetirement)`; the
+overview API aggregates object_dispositions + findings-in-retirement in its
+existing parallel batch and renders the identical string — one
+implementation, no drift (verified live: overview === report byte-for-byte).
+Rejected the bigger option (a disposition card with per-disposition
+explanations) — grades and dispositions are near-isomorphic, so a second
+card would restate the grade bar; the one place they diverge (retirement
+overrides grade: a D object that is dead is FREE to remove, not expensive)
+is exactly what the sentence carries. (2) Collapsibility made a rule instead
+of a habit: new `components/ui/CollapsibleCard.tsx` (same caret, weight, hit
+area, aria-expanded) now backs Tier 3, the findings register, the suppressed
+debug view, and — newly folded — Methodology & data provenance (read-once
+trust appendix, ~6 dense paragraphs) and Run history (operational log, grows
+unbounded). Reading-path rule documented in the component: only reference
+material folds; the assessment itself (exec summary, snapshot, disposition
+table, Tier 1, Tier 2) always renders open so an unsupervised reader gets the
+whole story by scrolling, and every folded header carries its counts/subject/
+latest run so nothing is lost while collapsed. Gates: unit 81/81 · lint ·
+tsc · build green · **golden 27/27** (re-run because the recommendation
+template was refactored). Deployed (7c7f947 + 23a7af9, Ready) and verified on
+production: all four sections collapsed by default, expand/re-collapse works,
+the five substantive sections still open, overview recommendation line
+present and identical to the report's.
+
 ## 2026-07-20 — simulated usage moves into the upload flow (checkbox)
 
 User re-ingests different GitHub repos for demos and wants usage created
