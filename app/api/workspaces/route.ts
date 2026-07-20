@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
                order by ij.created_at desc limit 1) j) as last_job
      from workspaces w
      where w.kind = 'example' or w.company_id = $1
-     order by w.name`,
+     order by w.seeded_at desc nulls last, w.name`,
       [auth.companyId]
     ),
     // Ingestions that have no workspace row (yet): a fresh source being cloned/

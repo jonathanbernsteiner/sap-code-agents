@@ -318,6 +318,7 @@ function SourceCard({
 }) {
   const router = useRouter();
   const [reingesting, setReingesting] = useState(false);
+  const [startingReport, setStartingReport] = useState(false);
   const [hovered, setHovered] = useState(false);
   const active = !!w.last_job && ACTIVE_STATUSES.includes(w.last_job.status);
   const findings = Number(w.tier1_findings) + Number(w.tier2_findings);
@@ -325,6 +326,28 @@ function SourceCard({
   // straight to Overview — the sidebar "Workspace" item takes over, no
   // visual discontinuity
   const open = () => router.push(`/w/${encodeURIComponent(w.name)}/overview`);
+
+  // trigger a report run right from the card, then hand off to the report
+  // page whose pipeline UI polls the run (409 = already running — same page)
+  const runReport = async () => {
+    setStartingReport(true);
+    try {
+      const res = await fetch("/api/report/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspace: w.name }),
+      });
+      if (res.status === 202 || res.status === 409) {
+        router.push(`/w/${encodeURIComponent(w.name)}/report`);
+        return;
+      }
+      const body = await res.json().catch(() => ({}));
+      window.alert(body.error ?? "The report run could not be started.");
+    } catch {
+      window.alert("The report run could not be started.");
+    }
+    setStartingReport(false);
+  };
 
   const reingest = async () => {
     if (!window.confirm(`Re-ingest "${w.name}" from ${w.source}? The system is replaced by the fresh ingestion.`)) return;
@@ -338,6 +361,11 @@ function SourceCard({
     { label: "Open", onClick: open },
     ...(w.kind === "ingested"
       ? [
+          {
+            label: startingReport ? "Starting…" : w.grades ? "Re-run migration report" : "Run migration report",
+            onClick: runReport,
+            disabled: startingReport || active,
+          },
           { label: reingesting ? "Starting…" : "Re-ingest", onClick: reingest, disabled: reingesting || active },
           { label: "Delete", onClick: () => onDelete(w.name), danger: true, disabled: active },
         ]
@@ -400,6 +428,27 @@ function SourceCard({
         {findings > 0 ? ` · ${findings.toLocaleString("en-US")} findings (T1+T2)` : " · no report run yet"}
         {Number(w.usage_rows) > 0 ? ` · usage data${w.simulated_usage ? " (simulated)" : ""}` : " · no usage data"}
       </div>
+      {/* no report run yet on an ingested system — offer the run right here
+          instead of sending the user through Overview first */}
+      {w.kind === "ingested" && !w.grades && !active && (
+        <div style={{ paddingTop: 2 }}>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              runReport();
+            }}
+            disabled={startingReport}
+            style={{
+              fontSize: 12, fontWeight: 600, color: "#FFFFFF",
+              backgroundColor: startingReport ? "#A49C95" : "#F04E0D",
+              border: "none", borderRadius: 8, padding: "7px 14px",
+              cursor: startingReport ? "default" : "pointer", fontFamily: "inherit",
+            }}
+          >
+            {startingReport ? "Starting…" : "Run migration report"}
+          </button>
+        </div>
+      )}
       {w.last_job?.status === "failed" && w.last_job.error && (
         <div style={{ fontSize: 12, color: "#CC420B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           Last ingestion failed: {w.last_job.error}
