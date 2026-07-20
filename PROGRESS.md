@@ -30,6 +30,26 @@ SCMON/ST03N export and uploads the CSV, matched on object name. Smallest
 change that makes retirement analysis real for MVP clients without SAP
 connectivity; the RFC extractor tile remains the eventual product answer.
 
+## 2026-07-20 — one RunSummary component, rendered on both pages
+
+User pulled the previous pass back: the three-band "From findings to actions"
+derivation card was more machinery than the question needed, and the Report
+was still describing the same run in a different shape. Both pages now render
+ONE component (`components/RunSummary.tsx`): object total + the sentence that
+states the rule ("each one is graded by its worst finding … the grade decides
+the recommended action"), the grade bar as the split, then four metrics —
+Tier 1 · machine-verified, Tier 2 · evidence-linked, affected objects,
+retirement candidates — each with a one-line explanation, closing on the
+deterministic recommendation. Dropped with the rewrite: the numbered bands,
+the connector rows, and the separate disposition tiles (the recommendation
+sentence already states the actions, so the tiles were a restatement). The
+Overview API gained `affected_objects` for parity; the now-unused
+`dispositions` field and the pages' dead `sev`/`Stat` helpers were removed.
+Gates: unit 81/81 · lint clean (both refactor warnings cleared) · tsc · build
+green. Deployed (8a73c35, Ready) and verified live: Overview and Report
+snapshot render the identical lead sentence, grade bar and four metrics; the
+three-band version is gone; "D · Redesign" on both.
+
 ## 2026-07-20 — Overview shows the derivation; grade D stops having two names
 
 User asked where "D · Rework" sorts and why Overview and Report overlap.
