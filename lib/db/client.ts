@@ -10,7 +10,17 @@ export function getPool(): Pool {
   if (!pool) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is not set");
-    pool = new Pool({ connectionString: url, max: 5 });
+    // Prod runs through Supabase's SESSION-mode pooler, which allows only 15
+    // clients across ALL function instances. Keep each instance's slice small
+    // and release idle connections fast — parallel query batches (Promise.all
+    // in the API routes) queue on this in-process pool instead of opening one
+    // pooler session per query.
+    pool = new Pool({
+      connectionString: url,
+      max: 3,
+      idleTimeoutMillis: 5_000,
+      allowExitOnIdle: true,
+    });
   }
   return pool;
 }
