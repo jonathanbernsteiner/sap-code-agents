@@ -1,5 +1,35 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## 2026-07-20 — synthetic usage removed from the client-facing flow
+
+User (correctly) pushed back: this is a live product for MVP clients, not a
+demo toy — offering "Generate simulated usage data" on the connect form, with
+the box DEFAULTED ON, meant a real assessment could carry invented execution
+counts. The SIMULATED label protects only while it travels with the numbers,
+and it does not survive a cropped screenshot, a quoted "2 objects can be
+retired", or a PDF page pasted into a steering deck. Removed end to end: the
+checkbox, the `simulatedUsage` API parameter, the createJob argument, the
+worker branch and the `ingestion_jobs.simulated_usage` column (migration 017,
+applied AFTER the code deploy so no live build ever selected a dropped
+column). The generator itself stays — operator-only via `npm run gen-usage`
+(fixtures) and `--workspace <name>` (demo systems); its module header now
+states that it is deliberately not reachable from the ingest path. Replaced
+the checkbox with one honest sentence on the connect form, and extended the
+empty-state copy (overview card + report retirement statement) to say WHERE
+usage comes from (ST03N / SCMON / UPL, from the SAP system itself) and that
+nothing is estimated without it. Gates: unit 81/81 · lint · tsc · build green
+· golden 27/27 (data.ts touched). Deployed (5540df0, Ready) and proven on
+production: connect page has zero checkboxes and no demo wording; a live
+ingest that FORCIBLY posts `simulatedUsage: true` is ignored — job ready with
+usage_rows 0, simulated_usage false, categories still derived (9/2/1/1). Test
+workspace removed afterwards; only `example-manufacturer` now carries
+simulated usage, which is what an example system is for.
+
+**Next (roadmap, not built):** usage import — client runs the standard
+SCMON/ST03N export and uploads the CSV, matched on object name. Smallest
+change that makes retirement analysis real for MVP clients without SAP
+connectivity; the RFC extractor tile remains the eventual product answer.
+
 ## 2026-07-20 — overview answers "what do we do"; one collapse pattern
 
 Two user-requested items. (1) The overview stated risk but never the action:
