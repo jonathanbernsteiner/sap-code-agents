@@ -30,6 +30,33 @@ SCMON/ST03N export and uploads the CSV, matched on object name. Smallest
 change that makes retirement analysis real for MVP clients without SAP
 connectivity; the RFC extractor tile remains the eventual product answer.
 
+## 2026-07-20 — usage out of the run snapshot; starting a report never navigates
+
+(1) Run snapshot lost its "Usage data coverage" half-row: usage coverage is
+an input-completeness number, so it joined the provenance line beside
+"objects analyzed · parse success" (with the SIMULATED chip when applicable,
+"no usage data" otherwise) and Object categories took the full width. Same
+treatment as the Overview two commits earlier; the absence stays visible in
+three places (provenance line, retirement-candidates n/a stat, disposition
+table intro).
+
+(2) User: clicking Run migration report from Connections should not move you
+off Connections. Agreed — a button press should not relocate the user. The
+workspaces API now exposes `active_report_run` (in-flight run: stage,
+objects_done, analyze_total) alongside `last_job`; the system card starts the
+run, stays put, and renders its own progress line ("Report running —
+analyzing 7/13 objects"); the list's poll cadence now treats an active report
+run like an active ingestion (2s vs 15s) and picks up the grades when it
+finishes. Clicking the card itself still opens the system — that click DID
+ask to navigate. Gates: unit 81/81 · lint · tsc · build green (UI + one
+read-only SQL field; golden untouched). Deployed (08d98ae + edd0cb2, both
+Ready) and verified on production: report snapshot shows "· no usage data" in
+the provenance line with the block gone and categories intact; a throwaway
+ingest ("noredirect-check") clicked Run migration report from
+/connections/systems → path unchanged, "Report running — analyzing objects"
+rendered on the card, and on completion the card showed 15 findings without
+ever leaving the page. Test workspace deleted.
+
 ## 2026-07-20 — usage card folded into the stats; runs start and finish on the Overview
 
 Two user calls, both about the landing tab carrying its weight.
