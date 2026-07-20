@@ -13,7 +13,7 @@ import { GitBranch, MoreHorizontal } from "lucide-react";
 import Card from "../../../../components/ui/Card";
 import GradeBar from "../../../../components/ui/GradeBar";
 import { isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../lib/source-links";
-import type { IngestionJobInfo, PendingJob, WorkspaceInfo } from "../../../../components/useWorkspace";
+import type { ActiveReportRun, IngestionJobInfo, PendingJob, WorkspaceInfo } from "../../../../components/useWorkspace";
 
 const ACTIVE_STATUSES = ["queued", "cloning", "parsing", "graph", "summarizing"];
 
@@ -36,6 +36,22 @@ function jobStageLabel(j: IngestionJobInfo): string {
   }
 }
 
+/** Plain-language stage for an in-flight report run, shown on the card. */
+function reportStageLabel(r: ActiveReportRun): string {
+  switch (r.stage) {
+    case "queued":
+      return "starting";
+    case "analyzing":
+      return r.analyze_total ? `analyzing ${r.objects_done}/${r.analyze_total} objects` : "analyzing objects";
+    case "validating":
+      return "running validators";
+    case "rendering":
+      return "rendering report";
+    default:
+      return r.stage;
+  }
+}
+
 export default function ConnectedSystemsPage() {
   const [workspaces, setWorkspaces] = useState<WorkspaceInfo[] | null>(null);
   const [pendingJobs, setPendingJobs] = useState<PendingJob[]>([]);
@@ -53,7 +69,9 @@ export default function ConnectedSystemsPage() {
     }
   }, []);
 
-  // poll while any ingestion is active so pipeline status updates live
+  // poll while any ingestion OR report run is active, so both kinds of
+  // progress update live on this page rather than on the tab we no longer
+  // redirect to
   useEffect(() => {
     let stopped = false;
     async function tick() {
@@ -62,7 +80,8 @@ export default function ConnectedSystemsPage() {
       const active =
         !!res &&
         (res.pending.some((j) => ACTIVE_STATUSES.includes(j.status)) ||
-          res.workspaces.some((w) => w.last_job && ACTIVE_STATUSES.includes(w.last_job.status)));
+          res.workspaces.some((w) => w.last_job && ACTIVE_STATUSES.includes(w.last_job.status)) ||
+          res.workspaces.some((w) => !!w.active_report_run));
       timer.current = setTimeout(tick, active ? 2000 : 15000);
     }
     tick();
@@ -140,7 +159,7 @@ export default function ConnectedSystemsPage() {
         {/* connected sources as full-width bars, one per system */}
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {(workspaces ?? []).map((w) => (
-            <SourceCard key={w.name} w={w} onReingest={startIngest} onDelete={remove} />
+            <SourceCard key={w.name} w={w} onReingest={startIngest} onDelete={remove} onReportStarted={load} />
           ))}
         </div>
       </Card>
@@ -310,10 +329,11 @@ function PendingJobRow({
 }
 
 function SourceCard({
-  w, onReingest, onDelete,
+  w, onReingest, onDelete, onReportStarted,
 }: {
   w: WorkspaceInfo;
   onReingest: (url: string, name?: string) => Promise<string | null>;
+  onReportStarted: () => Promise<unknown>;
   onDelete: (name: string) => void;
 }) {
   const router = useRouter();
@@ -321,14 +341,18 @@ function SourceCard({
   const [startingReport, setStartingReport] = useState(false);
   const [hovered, setHovered] = useState(false);
   const active = !!w.last_job && ACTIVE_STATUSES.includes(w.last_job.status);
+  const report = w.active_report_run;
+  const reportBusy = !!report || startingReport;
   const findings = Number(w.tier1_findings) + Number(w.tier2_findings);
 
   // straight to Overview — the sidebar "Workspace" item takes over, no
   // visual discontinuity
   const open = () => router.push(`/w/${encodeURIComponent(w.name)}/overview`);
 
-  // trigger a report run right from the card, then hand off to the report
-  // page whose pipeline UI polls the run (409 = already running — same page)
+  // Trigger a report run from the card and STAY HERE. The list already polls,
+  // so the card shows the run's progress in place and picks up its grades when
+  // it finishes — clicking never moves you off the page you chose to be on.
+  // (409 = already running, which is equally fine.)
   const runReport = async () => {
     setStartingReport(true);
     try {
@@ -338,11 +362,11 @@ function SourceCard({
         body: JSON.stringify({ workspace: w.name }),
       });
       if (res.status === 202 || res.status === 409) {
-        router.push(`/w/${encodeURIComponent(w.name)}/report`);
-        return;
+        await onReportStarted();
+      } else {
+        const body = await res.json().catch(() => ({}));
+        window.alert(body.error ?? "The report run could not be started.");
       }
-      const body = await res.json().catch(() => ({}));
-      window.alert(body.error ?? "The report run could not be started.");
     } catch {
       window.alert("The report run could not be started.");
     }
@@ -430,23 +454,29 @@ function SourceCard({
       </div>
       {/* no report run yet on an ingested system — offer the run right here
           instead of sending the user through Overview first */}
-      {w.kind === "ingested" && !w.grades && !active && (
+      {w.kind === "ingested" && !w.grades && !active && !report && (
         <div style={{ paddingTop: 2 }}>
           <button
             onClick={(e) => {
               e.stopPropagation();
               runReport();
             }}
-            disabled={startingReport}
+            disabled={reportBusy}
             style={{
               fontSize: 12, fontWeight: 600, color: "#FFFFFF",
-              backgroundColor: startingReport ? "#A49C95" : "#F04E0D",
+              backgroundColor: reportBusy ? "#A49C95" : "#F04E0D",
               border: "none", borderRadius: 8, padding: "7px 14px",
-              cursor: startingReport ? "default" : "pointer", fontFamily: "inherit",
+              cursor: reportBusy ? "default" : "pointer", fontFamily: "inherit",
             }}
           >
-            {startingReport ? "Starting…" : "Run migration report"}
+            {reportBusy ? "Starting…" : "Run migration report"}
           </button>
+        </div>
+      )}
+      {/* progress stays on this page — no redirect to the report tab */}
+      {report && (
+        <div style={{ fontSize: 12, color: "#CC420B", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          Report running — {reportStageLabel(report)}
         </div>
       )}
       {w.last_job?.status === "failed" && w.last_job.error && (

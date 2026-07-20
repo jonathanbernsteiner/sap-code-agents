@@ -44,7 +44,15 @@ export async function GET(req: NextRequest) {
                from ingestion_jobs ij
                where ij.company_id = $1
                  and (ij.workspace_id = w.id or ij.workspace_name = w.name)
-               order by ij.created_at desc limit 1) j) as last_job
+               order by ij.created_at desc limit 1) j) as last_job,
+            -- an in-flight report run, so a card can show progress in place
+            -- instead of sending the user to the report tab to see it
+            (select to_jsonb(r) from (
+               select rr.id, rr.stage, rr.objects_done, rr.analyze_total
+               from report_runs rr
+               where rr.workspace_id = w.id and rr.finished_at is null
+                 and rr.stage in ('queued', 'analyzing', 'validating', 'rendering')
+               order by rr.started_at desc limit 1) r) as active_report_run
      from workspaces w
      where w.kind = 'example' or w.company_id = $1
      order by w.seeded_at desc nulls last, w.name`,

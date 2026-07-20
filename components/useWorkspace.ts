@@ -25,7 +25,16 @@ export interface WorkspaceInfo {
   /** latest ingestion job of the caller's company for this source (null for
    *  example workspaces / pre-job seeds) */
   last_job: IngestionJobInfo | null;
+  /** an in-flight report run, so a card can show progress without navigating */
+  active_report_run: ActiveReportRun | null;
   seeded_at: string;
+}
+
+export interface ActiveReportRun {
+  id: string;
+  stage: "queued" | "analyzing" | "validating" | "rendering";
+  objects_done: number;
+  analyze_total: number | null;
 }
 
 export interface IngestionJobInfo {
