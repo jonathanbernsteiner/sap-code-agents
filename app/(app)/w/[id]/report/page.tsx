@@ -281,6 +281,19 @@ export default function ReportTab() {
                   <span style={{ fontFamily: "JetBrains Mono, monospace" }}>{data.source}</span>
                 )}{" "}
                 · {data.run.objects_analyzed ?? snap.total_objects} objects analyzed · parse success {data.headline.parse_rate}
+                {" · "}
+                {snap.usage.rows === 0 ? (
+                  "no usage data"
+                ) : (
+                  <>
+                    usage coverage {snap.usage.coverage_pct}% ({snap.usage.rows} of {snap.total_objects} objects)
+                    {snap.usage.simulated && (
+                      <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 5, padding: "1px 6px" }}>
+                        SIMULATED
+                      </span>
+                    )}
+                  </>
+                )}
               </p>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 16 }}>
@@ -309,39 +322,19 @@ export default function ReportTab() {
                 />
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: "#6E6660", marginBottom: 6 }}>
-                    Usage data coverage
-                  </div>
-                  {snap.usage.rows === 0 ? (
-                    <p style={{ fontSize: 13, color: "#6E6660", margin: 0 }}>No usage data available.</p>
-                  ) : (
-                    <div style={{ fontSize: 18, fontWeight: 600, color: "#1B1817" }}>
-                      {snap.usage.coverage_pct}%
-                      <span style={{ fontSize: 12, fontWeight: 400, color: "#6E6660", marginLeft: 8 }}>
-                        {snap.usage.rows} of {snap.total_objects} objects
-                      </span>
-                      {snap.usage.simulated && (
-                        <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "2px 8px", verticalAlign: "middle" }}>
-                          SIMULATED
-                        </span>
-                      )}
-                    </div>
-                  )}
+              {/* usage coverage now sits in the provenance line above, with
+                  the other input-completeness numbers */}
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#6E6660", marginBottom: 6 }}>
+                  Object categories
                 </div>
-                <div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: "#6E6660", marginBottom: 6 }}>
-                    Object categories
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                    {snap.categories.map((c) => (
-                      <div key={c.category ?? "none"} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                        <span style={{ color: "#6E6660" }}>{categoryLabel(c.category)}</span>
-                        <span style={{ fontWeight: 600 }}>{Number(c.n).toLocaleString("en-US")}</span>
-                      </div>
-                    ))}
-                  </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 2, maxWidth: 420 }}>
+                  {snap.categories.map((c) => (
+                    <div key={c.category ?? "none"} style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
+                      <span style={{ color: "#6E6660" }}>{categoryLabel(c.category)}</span>
+                      <span style={{ fontWeight: 600 }}>{Number(c.n).toLocaleString("en-US")}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </Card>
