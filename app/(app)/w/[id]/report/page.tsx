@@ -14,6 +14,7 @@ import { useParams, useRouter } from "next/navigation";
 import Card from "../../../../../components/ui/Card";
 import DataTable from "../../../../../components/ui/DataTable";
 import GradeBar from "../../../../../components/ui/GradeBar";
+import CollapsibleCard from "../../../../../components/ui/CollapsibleCard";
 import PipelineStages, { type StageView } from "../../../../../components/PipelineStages";
 import { buildRepoFileUrl, isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../../lib/source-links";
 import { methodologyParagraphs } from "../../../../../lib/report/methodology";
@@ -153,8 +154,6 @@ export default function ReportTab() {
   const selected = decodeURIComponent(params.id);
   const [data, setData] = useState<ReportData | null>(null);
   const [runStatus, setRunStatus] = useState<RunStatus | null>(null);
-  const [showTier3, setShowTier3] = useState(false);
-  const [showSuppressed, setShowSuppressed] = useState(false);
   const [debug, setDebug] = useState(false);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -542,16 +541,12 @@ export default function ReportTab() {
             <Tier2Groups findings={tiered(2)} wsPath={wsPath} fileUrl={fileUrl} />
           </Card>
 
-          {/* 5 — Tier 3 collapsed */}
-          <Card>
-            <button
-              onClick={() => setShowTier3((s) => !s)}
-              style={{ fontSize: 14, fontWeight: 600, background: "none", border: "none", cursor: "pointer", color: "#6E6660", padding: 0, fontFamily: "inherit" }}
-            >
-              {showTier3 ? "▾" : "▸"} Tier 3 — unverified observations from this run ({tiered(3).length}) — transient by design: not persisted across runs, never counted
-            </button>
-            {showTier3 && <div style={{ marginTop: 12 }}><FlatFindingList findings={tiered(3)} fileUrl={fileUrl} /></div>}
-          </Card>
+          {/* 5 — Tier 3 (appendix: never counted, never persisted) */}
+          <CollapsibleCard
+            title={`Tier 3 — unverified observations from this run (${tiered(3).length}) — transient by design: not persisted across runs, never counted`}
+          >
+            <FlatFindingList findings={tiered(3)} fileUrl={fileUrl} />
+          </CollapsibleCard>
 
           {/* 6 — findings register: the flat export table, one row per finding */}
           {data.run && data.findings.length > 0 && (
@@ -559,24 +554,17 @@ export default function ReportTab() {
           )}
 
           {debug && data.suppressed && (
-            <Card>
-              <button
-                onClick={() => setShowSuppressed((s) => !s)}
-                style={{ fontSize: 14, fontWeight: 600, background: "none", border: "none", cursor: "pointer", color: "#CC420B", padding: 0, fontFamily: "inherit" }}
-              >
-                {showSuppressed ? "▾" : "▸"} Suppressed findings ({data.suppressed.length}) — DEBUG VIEW, never in reports or exports
-              </button>
-              {showSuppressed && (
-                <div style={{ marginTop: 12 }}>
-                  <FlatFindingList findings={data.suppressed} showSuppression fileUrl={fileUrl} />
-                </div>
-              )}
-            </Card>
+            <CollapsibleCard
+              accent
+              title={`Suppressed findings (${data.suppressed.length}) — DEBUG VIEW, never in reports or exports`}
+            >
+              <FlatFindingList findings={data.suppressed} showSuppression fileUrl={fileUrl} />
+            </CollapsibleCard>
           )}
 
-          {/* methodology & data provenance — same text as the MD/PDF exports */}
-          <Card>
-            <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>Methodology &amp; data provenance</h3>
+          {/* methodology & data provenance — same text as the MD/PDF exports.
+              Read-once trust appendix: folded, with its subject in the header. */}
+          <CollapsibleCard title="Methodology &amp; data provenance — evidence tiers, rules and sources, grades, effort bands, usage">
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {methodologyParagraphs(data).map((p) => (
                 <p key={p.heading} style={{ fontSize: 12.5, color: "#6E6660", lineHeight: 1.6, margin: 0 }}>
@@ -591,13 +579,15 @@ export default function ReportTab() {
               </Link>
               .
             </p>
-          </Card>
+          </CollapsibleCard>
 
-          {/* 7 — run history */}
+          {/* 7 — run history: operational log, not part of the assessment.
+              The header states the latest run so folding hides nothing. */}
           {(runStatus?.history?.length ?? 0) > 0 && (
-            <Card>
-              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Run history</h3>
-              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
+            <CollapsibleCard
+              title={`Run history (${runStatus!.history!.length}) — latest ${String(runStatus!.history![0].finished_at ?? runStatus!.history![0].started_at).slice(0, 16).replace("T", " ")}`}
+            >
+              <p style={{ fontSize: 12, color: "#A49C95", marginTop: 0, marginBottom: 12 }}>
                 Numbers per run come from its frozen snapshot; findings are persisted for the latest run only.
               </p>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -605,7 +595,7 @@ export default function ReportTab() {
                   <RunHistoryRow key={h.id} entry={h} latest={i === 0} currentRunId={data.run?.id ?? null} />
                 ))}
               </div>
-            </Card>
+            </CollapsibleCard>
           )}
         </>
       )}
@@ -988,7 +978,6 @@ function FilterPill({ label, active, onClick }: { label: string; active: boolean
  *  tier sections present: filter chips, flat lookup, CSV parity. Collapsed by
  *  default — the tier sections above are the document's reading path. */
 function FindingsRegister({ findings, wsPath, fileUrl }: { findings: Finding[]; wsPath: (tab: string, qs?: string) => string; fileUrl: FileUrlFn }) {
-  const [open, setOpen] = useState(false);
   const [tierFilter, setTierFilter] = useState<number | null>(null);
   const counts = useMemo(() => {
     const c: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
@@ -998,16 +987,8 @@ function FindingsRegister({ findings, wsPath, fileUrl }: { findings: Finding[]; 
   const rows = tierFilter === null ? findings : findings.filter((f) => f.tier === tierFilter);
 
   return (
-    <Card>
-      <button
-        onClick={() => setOpen((s) => !s)}
-        style={{ fontSize: 14, fontWeight: 600, background: "none", border: "none", cursor: "pointer", color: "#6E6660", padding: 0, fontFamily: "inherit" }}
-      >
-        {open ? "▾" : "▸"} Findings register ({findings.length}) — flat view, identical to the CSV export
-      </button>
-      {open && (
-        <>
-      <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: 6, marginTop: 10, marginBottom: 2 }}>
+    <CollapsibleCard title={`Findings register (${findings.length}) — flat view, identical to the CSV export`}>
+      <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: 6, marginTop: 0, marginBottom: 2 }}>
         <FilterPill label={`All · ${findings.length}`} active={tierFilter === null} onClick={() => setTierFilter(null)} />
         {[1, 2, 3].map((t) => (
           <FilterPill
@@ -1080,9 +1061,7 @@ function FindingsRegister({ findings, wsPath, fileUrl }: { findings: Finding[]; 
         )}
         emptyText="No findings in this tier."
       />
-        </>
-      )}
-    </Card>
+    </CollapsibleCard>
   );
 }
 
