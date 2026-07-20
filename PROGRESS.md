@@ -1,5 +1,56 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## 2026-07-20 — dependency edges classified at extraction (internal · workspace · external)
+
+Bugfix pass (user spec): internal FORM subroutines were rendering as
+"(not in workspace)" external nodes — one instance of the general defect
+that the extractor and the renderer disagreed about what a dependency is,
+because the renderer guessed at render time by name lookup ("does an object
+with this name exist?"), conflating "internal routine" with "external
+unknown". Fixed at the source: `lib/parser/extract.ts` now collects the
+names DEFINED in each compilation unit (FORMs, function modules of the
+group, local classes/interfaces) and marks same-unit calls `internal` —
+local wins even against a same-named workspace object (ABAP resolution
+semantics), so internal edges also never carry a callee_id. `insertEdges`
+stores `call_edges.target_kind` (migration 018) as
+internal/workspace/external, decided at extraction, never at render; table
+accesses stay their own edge class. Rendering by class: internal edges are
+omitted from dependency diagrams — unless the object has NOTHING else, in
+which case the muted "(internal routine)" fallback renders with the caption
+"This object has no external dependencies; showing internal structure."
+(never an empty box); external nodes are labeled "(SAP standard)"
+(BAPI_/CL_/IF_/CX_ prefixes or non-Z/Y function modules) or "(external)" —
+the "(not in workspace)" label is gone from every surface; diagram legend
+names the kinds. The `where_used` agent tool now reports
+[internal]/[external]/resolved (and drops internal edges from callers);
+benchmark b5's accepted-answer regex extended with the new honest
+vocabulary (external|not ingested), one-line diff. Existing systems
+corrected WITHOUT re-ingest: `npm run backfill-target-kind` re-derives the
+classification from stored source via the real extractor (splitStoredSource
+reconstructs the per-file inputs) — abapGit 317 internal / 3628 workspace /
+1325 external; abap2xlsx 34/461/145; demo-manufacturing +
+example-manufacturer 15/9/8 each; 0 edges had a false resolution, so no
+stored counts shifted (golden unaffected by data). Tests: +11 unit tests
+(`tests/dependency-classification.test.ts`) with inline ABAP fixtures
+deliberately not tied to the seeded systems — the six spec cases plus the
+local-wins ambiguity rule and a backfill source-split roundtrip. Gates:
+unit 92/92 · lint · tsc · build green · golden 27/27 · benchmark 9/9 (first
+run 8/9: b5 phrasing variance against the old regex; regex extended, b5
+re-passed 3×, full re-run 9/9) · integration grep: 796 diagrams computed
+across all 4 systems, ZERO "not in workspace" labels · fresh-ingest smoke:
+throwaway `smoke-abap2xlsx` seeded with --skip-summaries → identical
+workspace/external distribution to the backfilled system, 0 internal/
+external contradictions, 0 label offenders, workspace deleted after (5
+extra internal interface-kind edges vs the backfill are expected: the old
+insert path dropped unresolved interface refs before storage, so the
+backfill cannot resurrect them; harmless — internal edges only surface in
+the fallback — and a re-ingest picks them up). Deployed (e12f083, Ready)
+and verified on production: ZGM_DAILY_MOVEMENT_REPORT shows exactly
+ZCL_GM_STOCK_READER + ZGM_MOVEMENT_LOG as solid workspace nodes (tables
+remain on the table-access surfaces); ZGM_PRICING_MARGIN_REPORT renders the
+internal-structure fallback with its caption and four muted FORM nodes —
+not an empty diagram, no fake externals.
+
 ## 2026-07-20 — synthetic usage removed from the client-facing flow
 
 User (correctly) pushed back: this is a live product for MVP clients, not a
