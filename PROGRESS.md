@@ -30,8 +30,17 @@ lint clean · tsc clean · build green · **golden 24/24** (extended, never
 weakened: +2 tests pinning the removed sections stay removed, retirement
 lives as Retire rows with Last-executed, no boilerplate/reworded dupes in
 MD+CSV, definitions present). Golden run refreshed example-manufacturer in
-the prod DB with the clean generator output. Deploy + production export
-verification recorded below when done.
+the prod DB with the clean generator output (run e5938d51). Deployed to
+production (commit 05b42ea, deployment Ready) and verified against the
+LIVE exports fetched authenticated from sap-code-agents.vercel.app: MD —
+zero hits for "## Run snapshot"/"## Prioritization"/"## Retirement
+candidates"/"Also reported for this line"/"Evidence-linked (verbatim
+citation", merged heading + Last-executed column + all three definition
+sentences present; CSV — zero hits for all removed strings, column set
+unchanged; PDF — streams inflated + hex-decoded locally: no removed
+sections, Last-exec column present, tier definitions present, and the
+grade bar is drawn with the exact shared palette fills (A #F8E2D1 and
+D #8F2F08 found as scn values) with the "A · Clean … D · Rework" legend.
 
 ## 2026-07-20 — Connections gets the second-level section sidebar
 
