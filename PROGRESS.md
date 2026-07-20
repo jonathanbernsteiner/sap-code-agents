@@ -1,5 +1,24 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## 2026-07-20 — prod incident: pooler exhaustion after the parallelization
+
+User hit "overview could not be loaded" on prod: `EMAXCONNSESSION` — the
+Supabase SESSION-mode pooler allows 15 clients TOTAL and the audit pass's
+parallel query batches let a handful of warm instances hold 5 idle
+connections each (error group existed before, the parallelization made it
+frequent). Two-step fix: (1) commit a835f14 caps the in-process pg pool at
+3 conns/instance with 5s idle release; (2) production `DATABASE_URL`
+switched to the TRANSACTION-mode pooler (same host, port 6543 — Supabase's
+recommended serverless mode; multiplexes clients, no named prepared
+statements used anywhere so node-postgres is compatible; verified with 6
+parallel queries locally before switching). Preview/development env vars and
+`.env.local` (direct URL) unchanged; migrations keep running locally over
+the direct URL. Verified after redeploy: authenticated 10-route parallel
+burst against prod all 200 (profile, workspaces, both overviews, both
+reports, run status, objects, object detail, rules), overview grades +
+report headline correct, zero new runtime errors. Golden re-run with user
+approval earlier the same morning: 22/22.
+
 ## 2026-07-20 — full portal audit + performance/cleanup pass (no LLM calls)
 
 Three-part read-only audit (all 22 API routes · every page/component · repo
