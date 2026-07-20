@@ -8,6 +8,16 @@ everything is design/layout only; pages are placeholders you fill in later.
 When building a new frontend, copy the components/palette from here (or paste
 `DESIGN_PROMPT.md` into your AI assistant) instead of inventing new styles.
 
+## Relationship to the rest of the repository
+
+This folder is a **standalone reference scaffold**, not part of the application
+build. It has its own `package.json`, `tsconfig.json`, `tailwind.config.ts`,
+`postcss.config.js` and `next.config.js`, its own (older) Next/React versions,
+and its own `node_modules` when installed. The root project excludes it from
+TypeScript (`tsconfig.json`), linting (`eslint.config.mjs`) and tests
+(`vitest.config.ts`), so nothing here ships to production. The real application
+lives in `/app`, `/components` and `/lib`, which follow the rules below.
+
 ## Brand palette
 
 | Role | Hex |

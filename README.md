@@ -60,7 +60,7 @@ and a Postgres/Supabase database, then follow the Setup steps above. All example
 usage statistics are synthetic and labeled as such wherever they appear; no real
 customer or SAP system data is included.
 
-## Authentication & multi-tenancy (Change Order 03)
+## Authentication & multi-tenancy
 
 Every account belongs to exactly one **company**; all workspaces, chats,
 reports and traces are company-scoped. Example workspaces are globally
@@ -84,7 +84,7 @@ them invite further members, revoke pending invitations, and remove members
 (removal revokes access but keeps past chats). Roles: `admin` (invite/remove
 members, delete workspaces), `member` (everything else).
 
-### Supabase dashboard settings (already applied via Management API)
+### Supabase configuration
 
 - Email auth **enabled**, self-signup **disabled** (`disable_signup: true`).
 - Site URL `https://sap-code-agents.vercel.app`; redirect allowlist covers
@@ -106,7 +106,7 @@ change-password in Profile settings (requires the current password).
 
 Two entrypoints share one pipeline (`lib/ingest/pipeline.ts`):
 
-- **In-app** (Change Order 01, Goal B): Workspaces → "Connect a repository" →
+- **In-app**: Workspaces → "Connect a repository" →
   paste a public HTTPS git URL. Ingestion runs as a chunked background job
   (`ingestion_jobs` table; clone → parse → graph → summaries) with a live
   progress screen; the clone uses isomorphic-git (no git binary needed on
@@ -170,8 +170,7 @@ non-executable types (INTF, TABL) get no row. Identical output on every run.
 
 ## Migration Risk Grade
 
-Every object carries a deterministic **Migration Risk Grade** (Change Order 04),
-derived exclusively from the persisted findings of the workspace's latest
+Every object carries a deterministic **Migration Risk Grade**, derived exclusively from the persisted findings of the workspace's latest
 finished report run by the SQL view `object_risk_grades` — recomputed
 automatically per run, never stored, never LLM-assigned:
 
@@ -189,13 +188,13 @@ wrong results); **medium** means the data model is replaced but compatibility
 views cover transitional reads. This is not SAP's "Clean Core Level" or ATC —
 it is a grade over this tool's own evidence-tiered findings.
 
-## Hold-out sequencing note
+## Hold-out fixture
 
 Exactly one fixture object contains a *semantic* S/4HANA incompatibility that no
 seeded regex validator matches (expected classification: Tier 2). To keep this an
 honest test of whether the analysis generalizes beyond planted rule matches, that
-fixture is authored **only after the rules table and validators are frozen**
-(Phase 6). The rest of the fixtures are written in Phase 2.
+fixture was authored only after the rules table and validators were frozen — it
+is deliberately not covered by any rule written for it.
 
 ## Parse failures
 
@@ -232,21 +231,16 @@ the system would change.
 ## Repository layout
 
 ```
-/app          Next.js App Router pages & API routes
-/lib          agent loop, validators, diagram generation, db, parser
-/scripts      seed.ts (workspace seeder CLI)
-/fixtures     Workspace B fixture objects + manifest.json + usage.csv
-/benchmark    questions.json — Phase 4 acceptance benchmark
-/tests        validator unit tests + seeder smoke test (vitest)
+/app             Next.js App Router pages & API routes
+/components      shared UI components (shell, layout, primitives)
+/lib             agent loop, ingest pipeline, validators, diagrams, db, parser
+/scripts         CLI entrypoints (seeder, migrations, report job, benchmark)
+/fixtures        example-manufacturer fixture objects + manifest.json + usage.csv
+/benchmark       questions.json — agent acceptance questions
+/tests           validator unit tests + seeder smoke test (vitest)
+/tests-golden    golden-report regression gate
+/docs            generated evidence (parse-failure report)
+/design-guidance standalone UI scaffold: palette, components, layout reference
 ```
 
-## Build status
-
-| Phase | Scope | Status |
-| --- | --- | --- |
-| 1 | Parser proof (abaplint over abapGit repo, ≥80% success) | done |
-| 2 | Schema, seeding, incompatibility rules (+ source verification) | done |
-| 3 | Per-rule deterministic validators + unit tests | done |
-| 4 | Agent loop, chat UI, benchmark | done |
-| 5 | Migration report job + export | done |
-| 6 | Hold-out fixture, polish, deploy | done |
+Each folder has its own `README.md` describing its contents in more detail.
