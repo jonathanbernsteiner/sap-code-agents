@@ -256,17 +256,16 @@ export default function ReportTab() {
             <button
               onClick={startRun}
               disabled={runActive}
-              style={{ fontSize: 13, fontWeight: 600, color: "#FFFFFF", backgroundColor: runActive ? "#A49C95" : "#F04E0D", border: "none", borderRadius: 8, padding: "8px 14px", cursor: runActive ? "default" : "pointer", fontFamily: "inherit" }}
+              style={{ fontSize: 13, fontWeight: 600, color: runActive ? "#A49C95" : "#1B1817", backgroundColor: "#FFFFFF", border: "1px solid #E8E2DB", borderRadius: 8, padding: "8px 14px", cursor: runActive ? "default" : "pointer", fontFamily: "inherit" }}
             >
               {runActive ? "Report running…" : data.run ? "Re-run report" : "Run migration report"}
             </button>
           )}
-          {/* CO-09 button hierarchy: PDF (steering committee) primary, CSV
-              (the triage worklist) secondary, Markdown last. Server-rendered
+          {/* All actions share the flat secondary style. Server-rendered
               PDF (lib/report/pdf.ts) downloads directly, no print dialog. */}
           <a
             href={`/api/report/export?workspace=${encodeURIComponent(selected)}&format=pdf`}
-            style={{ fontSize: 13, fontWeight: 600, color: "#FFFFFF", backgroundColor: "#F04E0D", borderRadius: 8, padding: "8px 14px", textDecoration: "none" }}
+            style={{ fontSize: 13, fontWeight: 600, color: "#1B1817", backgroundColor: "#FFFFFF", border: "1px solid #E8E2DB", borderRadius: 8, padding: "8px 14px", textDecoration: "none" }}
           >
             Export PDF
           </a>
