@@ -1,5 +1,27 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## 2026-07-20 — simulated usage moves into the upload flow (checkbox)
+
+User re-ingests different GitHub repos for demos and wants usage created
+live at upload instead of the operator CLI (deleting a workspace also
+deletes its generated usage — re-ingest starts empty by design). Shipped:
+the model moved to `lib/ingest/simulated-usage.ts` (pure `simulatedUsageFor`
++ DB `generateSimulatedUsage`; gen-usage CLI delegates, fixture usage.csv
+regenerates byte-identical), migration 016 adds
+`ingestion_jobs.simulated_usage`, POST /api/ingest accepts
+`simulatedUsage: boolean`, and the connect form gained a labeled checkbox
+(default ON): "Generate simulated usage data (demo)" with the honest
+explanation + uncheck-for-real-assessments note; the ingest worker
+generates usage right after the graph insert when flagged. Still never
+silent — explicit per-job flag, SIMULATED labels everywhere. Gates: unit
+81/81 · lint · tsc · build green · fixture CSV diff empty. Deployed
+(caab495, Ready) and proven END-TO-END on production: POST /api/ingest with
+simulatedUsage:true re-ingested demo-manufacturing → job ready with usage
+77% (10 rows) AND derived categories in one pass; report run triggered via
+the production pipeline (stage done): retirement 2, Retire rows =
+ZGM_LEGACY_MB01_BATCH + ZGM_LEGACY_UPLOAD, recommendation leads with
+"retire 2 objects".
+
 ## 2026-07-20 — simulated demo usage for ingested workspaces (opt-in)
 
 User expected usage data to appear on GitHub-ingested `demo-manufacturing`
