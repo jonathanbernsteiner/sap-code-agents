@@ -30,6 +30,46 @@ SCMON/ST03N export and uploads the CSV, matched on object name. Smallest
 change that makes retirement analysis real for MVP clients without SAP
 connectivity; the RFC extractor tile remains the eventual product answer.
 
+## 2026-07-20 — Overview shows the derivation; grade D stops having two names
+
+User asked where "D · Rework" sorts and why Overview and Report overlap.
+Three changes, each one replacing or removing rather than adding.
+
+(1) REAL BUG: grade D was "Rework" in the grade legend and "Redesign" as a
+disposition — one concept, two words, two screens, which is precisely why
+"where does D go?" had no answer. `lib/grade-scale.ts` now names D
+**Redesign**, matching DISPOSITION_LABELS.
+
+(2) The Overview showed findings and grades as two unlinked scoreboards with
+nothing stating the relationship. They are one chain, so they are now ONE
+card, "From findings to actions": band 1 = findings (Tier 1 high/medium,
+Tier 2, retirement candidates), connector "each object takes the grade of its
+worst finding", band 2 = the existing detailed GradeBar, connector "each
+grade implies one action — except dead code, which is retired whatever its
+grade", band 3 = the five dispositions with counts (new `dispositions` field
+on /api/overview, from the object_dispositions aggregate already queried
+there), closing with the deterministic recommendation line. Two cards became
+one; the steps that were implicit are now the visible connective tissue.
+Deliberately NOT built: a separate diagram beside the cards it explains (that
+recreates the duplication removed in earlier passes), a grade×category matrix
+(small-N noise), and a third sidebar tab (splits 13 objects across three
+views).
+
+(3) Overview/Report overlap resolved by cutting on the screen where the
+duplication is: the Report's Run snapshot is now collapsible and COLLAPSED by
+default (its header carries run id, timestamp and Tier 1/2 counts), because
+the Overview one tab away is the dashboard. The MD/PDF exports keep it
+expanded — a standalone document cannot lean on another tab existing. Job
+split is now explicit: Overview = the system as it is now + the derivation;
+Report = one frozen run, its action table, its evidence, its exports.
+
+Gates: unit 81/81 · lint · tsc · build green · golden 27/27 (grade-scale
+feeds the PDF). Deployed (0a10683, Ready) and verified live: derivation card
+renders all three bands + both connectors, "D · Redesign" with zero "Rework"
+anywhere including exports, dispositions listed, old cards gone; report
+snapshot collapsed by default with counts in the header, expands on click,
+and the MD export still carries the full merged snapshot table.
+
 ## 2026-07-20 — one vocabulary for missing values (n/a · 0 · —)
 
 User flagged the Overview's usage tile: a five-line paragraph shouting
