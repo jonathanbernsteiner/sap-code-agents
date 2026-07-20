@@ -12,6 +12,7 @@
     "migrate": "tsx --env-file=.env.local scripts/migrate.ts",
     "test": "vitest run",
     "gen-usage": "tsx --env-file=.env.local scripts/gen-usage.ts",
+    "backfill-target-kind": "tsx --env-file=.env.local scripts/backfill-target-kind.ts",
     "seed-rules": "tsx --env-file=.env.local scripts/seed-rules.ts",
     "benchmark": "tsx --env-file=.env.local scripts/benchmark.ts",
     "report": "tsx --env-file=.env.local scripts/report.ts",

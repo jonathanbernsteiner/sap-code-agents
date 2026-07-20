@@ -42,7 +42,7 @@ export const TOOL_DEFINITIONS: Anthropic.Tool[] = [
   {
     name: "where_used",
     description:
-      "Dependency lookup for one object: which objects call/reference it (callers), and what it calls/references (callees). Targets not in the workspace are marked '[not in workspace]' — never assume what they do.",
+      "Dependency lookup for one object: which objects call/reference it (callers), and what it calls/references (callees). Each callee carries its resolution: 'resolved' (an object in this workspace), '[internal]' (a FORM/local routine defined inside the object itself — implementation detail, not a dependency), or '[external]' (not ingested here; likely SAP standard when the name is not Z*/Y* — never assume what it does).",
     input_schema: {
       type: "object",
       properties: {
@@ -155,12 +155,17 @@ export async function executeTool(
         `select o.name as caller, e.kind, e.file, e.line
          from call_edges e join objects o on o.id = e.caller_id
          where e.workspace_id = $1 and (e.callee_id = $2 or e.callee_name = $3)
+           and coalesce(e.target_kind, '') <> 'internal'
          order by o.name limit 100`,
         [workspaceId, obj[0].id, name]
       );
       const callees = await query(
         `select e.callee_name as target, e.kind, e.file, e.line,
-                case when e.callee_id is null then '[not in workspace]' else 'resolved' end as resolution
+                case coalesce(e.target_kind, case when e.callee_id is null then 'external' else 'workspace' end)
+                  when 'internal' then '[internal]'
+                  when 'workspace' then 'resolved'
+                  else '[external]'
+                end as resolution
          from call_edges e
          where e.workspace_id = $1 and e.caller_id = $2
          order by e.callee_name limit 100`,

@@ -32,7 +32,7 @@ function systemPrompt(workspaceName: string, simulatedUsage: boolean, contextNot
 
 Hard rules — never violate:
 1. NO FABRICATION. State only what your tools returned in this conversation. If you did not retrieve it, say you don't know or retrieve it. Never invent object names, tables, code, or behavior.
-2. Unresolved references stay visible: tools mark call targets that are not in the workspace as "[not in workspace]" — repeat that marking; never guess what such an object does.
+2. Unresolved references stay visible: tools mark call targets outside the workspace as "[external]" (not ingested here — likely SAP standard when the name is not Z*/Y*) — relay that status; never guess what such an object does. Targets marked "[internal]" are routines defined inside the object itself (e.g. FORMs), not dependencies.
 3. Numbers come from the tools (they are computed by SQL). Never compute your own totals or percentages beyond trivially restating tool output.
 4. ${simulatedUsage ? 'Usage statistics in this workspace are SIMULATED. Any time you mention a usage number, label it as simulated data.' : 'This workspace has no usage data; if asked about usage, say "no usage data available" rather than estimating.'}
 5. Cite evidence: when you reference code behavior, name the object and file:line the tool showed you.

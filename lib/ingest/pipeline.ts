@@ -106,40 +106,68 @@ export async function insertObjects(
   return { byKey, byName };
 }
 
+export type EdgeTargetKind = "internal" | "workspace" | "external";
+
+/**
+ * Classify a call target at extraction time — never at render time. Internal
+ * wins over a same-name workspace object (ABAP resolves locally first), so an
+ * internal edge never links to a foreign object either.
+ */
+export function classifyEdgeTarget(call: { internal: boolean }, resolvedId: string | null): EdgeTargetKind {
+  if (call.internal) return "internal";
+  return resolvedId ? "workspace" : "external";
+}
+
 export async function insertEdges(
   workspaceId: string,
   objects: ExtractedObject[],
   index: ObjectIndex
 ): Promise<number> {
-  type EdgeRow = { callerId: string; calleeId: string | null; calleeName: string; kind: string; file: string; line: number };
+  type EdgeRow = {
+    callerId: string;
+    calleeId: string | null;
+    calleeName: string;
+    kind: string;
+    targetKind: EdgeTargetKind;
+    file: string;
+    line: number;
+  };
   const edges: EdgeRow[] = [];
   for (const obj of objects) {
     const callerId = index.byKey.get(`${obj.type}|${obj.name}`);
     if (!callerId) continue;
     const seen = new Set<string>();
     for (const call of obj.calls) {
-      const calleeId = index.byName.get(call.target) ?? null;
-      // interface/type refs that don't resolve to a workspace object are DDIC
-      // noise — dropped, never guessed. Unresolved function/perform/class
-      // calls are kept and visibly marked (callee_id null).
-      if (call.kind === "interface" && !calleeId) continue;
+      const targetKind = classifyEdgeTarget(call, index.byName.get(call.target) ?? null);
+      // interface/type refs that neither resolve to a workspace object nor are
+      // defined locally are DDIC noise — dropped, never guessed. Unresolved
+      // function/perform/class calls are kept and visibly marked.
+      if (call.kind === "interface" && targetKind === "external") continue;
       const key = `${call.target}|${call.kind}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      edges.push({ callerId, calleeId, calleeName: call.target, kind: call.kind, file: call.file, line: call.line });
+      edges.push({
+        callerId,
+        calleeId: targetKind === "workspace" ? (index.byName.get(call.target) as string) : null,
+        calleeName: call.target,
+        kind: call.kind,
+        targetKind,
+        file: call.file,
+        line: call.line,
+      });
     }
   }
   for (const batch of chunk(edges, 500)) {
     const values: unknown[] = [];
     const rowsSql = batch
       .map((e, i) => {
-        const b = i * 7;
-        values.push(workspaceId, e.callerId, e.calleeId, e.calleeName, e.kind, e.file, e.line);
-        return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7})`;
+        const b = i * 8;
+        values.push(workspaceId, e.callerId, e.calleeId, e.calleeName, e.kind, e.targetKind, e.file, e.line);
+        return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8})`;
       })
       .join(",");
     await query(
-      `insert into call_edges (workspace_id, caller_id, callee_id, callee_name, kind, file, line) values ${rowsSql}`,
+      `insert into call_edges (workspace_id, caller_id, callee_id, callee_name, kind, target_kind, file, line) values ${rowsSql}`,
       values
     );
   }

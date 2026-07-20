@@ -40,6 +40,13 @@ export interface CallRef {
   target: string;
   file: string;
   line: number;
+  /**
+   * true when the target is defined inside the same compilation unit (a FORM
+   * in the same program, a local class, a function module of the same group).
+   * ABAP resolves locally first, so such a call is never an external
+   * dependency — even if an identically named object exists elsewhere.
+   */
+  internal: boolean;
 }
 
 export interface TableAccess {
@@ -133,6 +140,10 @@ export function extractWorkspace(inputs: ParseInput[]): ExtractResult {
       calls: [],
       tableAccesses: [],
     };
+    // names DEFINED in this compilation unit: FORMs, function modules of the
+    // group, local classes/interfaces — collected alongside the calls, then
+    // used to mark same-unit calls as internal (local resolution wins)
+    const definedNames = new Set<string>();
 
     for (const file of obj.getABAPFiles()) {
       const path = file.getFilename();
@@ -176,6 +187,24 @@ export function extractWorkspace(inputs: ParseInput[]): ExtractResult {
           }
         }
 
+        // ---- definitions (for internal-call classification) ----
+        if (stmt instanceof Statements.Form) {
+          const nameExpr = statement.findFirstExpression(Expressions.FormName);
+          if (nameExpr) definedNames.add(nameExpr.concatTokens().toUpperCase());
+        }
+        if (stmt instanceof Statements.FunctionModule) {
+          const nameExpr = statement.findFirstExpression(Expressions.Field);
+          if (nameExpr) definedNames.add(nameExpr.concatTokens().toUpperCase());
+        }
+        if (stmt instanceof Statements.ClassDefinition || stmt instanceof Statements.ClassImplementation) {
+          const nameExpr = statement.findFirstExpression(Expressions.ClassName);
+          if (nameExpr) definedNames.add(nameExpr.concatTokens().toUpperCase());
+        }
+        if (stmt instanceof Statements.Interface) {
+          const nameExpr = statement.findFirstExpression(Expressions.InterfaceName);
+          if (nameExpr) definedNames.add(nameExpr.concatTokens().toUpperCase());
+        }
+
         // ---- calls ----
         if (stmt instanceof Statements.CallFunction) {
           const nameExpr = statement.findFirstExpression(Expressions.FunctionName);
@@ -183,6 +212,7 @@ export function extractWorkspace(inputs: ParseInput[]): ExtractResult {
             const tokens = nameExpr.concatTokens();
             const quoted = tokens.match(/^'(.*)'$/);
             extracted.calls.push({
+              internal: false,
               kind: "function",
               // dynamic function names stay verbatim (marked unresolved later)
               target: quoted ? quoted[1].toUpperCase() : tokens,
@@ -195,6 +225,7 @@ export function extractWorkspace(inputs: ParseInput[]): ExtractResult {
           const nameExpr = statement.findFirstExpression(Expressions.FormName);
           if (nameExpr) {
             extracted.calls.push({
+              internal: false,
               kind: "perform",
               target: nameExpr.concatTokens().toUpperCase(),
               file: path,
@@ -204,6 +235,7 @@ export function extractWorkspace(inputs: ParseInput[]): ExtractResult {
         }
         for (const expr of statement.findAllExpressions(Expressions.ClassName)) {
           extracted.calls.push({
+            internal: false,
             kind: "class",
             target: expr.concatTokens().toUpperCase(),
             file: path,
@@ -218,6 +250,7 @@ export function extractWorkspace(inputs: ParseInput[]): ExtractResult {
             const pos = typeExpr.getFirstToken().getStart();
             newObjectTypes.add(`${pos.getRow()}:${pos.getCol()}`);
             extracted.calls.push({
+              internal: false,
               kind: "class",
               target: typeExpr.concatTokens().toUpperCase(),
               file: path,
@@ -229,6 +262,7 @@ export function extractWorkspace(inputs: ParseInput[]): ExtractResult {
           const pos = expr.getFirstToken().getStart();
           if (newObjectTypes.has(`${pos.getRow()}:${pos.getCol()}`)) continue;
           extracted.calls.push({
+            internal: false,
             kind: "interface",
             target: expr.concatTokens().toUpperCase(),
             file: path,
@@ -238,6 +272,11 @@ export function extractWorkspace(inputs: ParseInput[]): ExtractResult {
       }
     }
 
+    // definitions can appear after the calls that use them (FORM below
+    // START-OF-SELECTION), so internal-ness is decided after the full pass
+    for (const call of extracted.calls) {
+      call.internal = definedNames.has(call.target);
+    }
     // self-references are noise, not edges
     extracted.calls = extracted.calls.filter((c) => c.target !== extracted.name);
     objects.push(extracted);

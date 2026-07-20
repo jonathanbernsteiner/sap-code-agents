@@ -57,6 +57,7 @@ interface Detail {
   simulated_usage: boolean;
   findings: Finding[];
   mermaid: string | null;
+  diagram_internal_only: boolean;
 }
 
 // useSearchParams needs a Suspense boundary for prerendering — thin wrapper.
@@ -386,7 +387,9 @@ function ObjectsTabInner() {
               <Card>
                 <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 4 }}>Dependencies</h3>
                 <p style={{ fontSize: 11, color: "#A49C95", marginBottom: 10 }}>
-                  Computed from extracted call edges — dashed nodes are not in this system.
+                  {detail.diagram_internal_only
+                    ? "This object has no external dependencies; showing internal structure."
+                    : "Computed from extracted call edges — solid nodes are objects in this system, dashed nodes are external / SAP standard; internal routines are not dependencies and are omitted."}
                 </p>
                 <MermaidDiagram definition={detail.mermaid} />
               </Card>

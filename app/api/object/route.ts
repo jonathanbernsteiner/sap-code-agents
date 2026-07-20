@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
   // parallel batch instead of five sequential round-trips. The lazy summary
   // and the diagram are best-effort: a failure there degrades the detail view
   // (no summary / no diagram) instead of failing the whole request.
-  const [usageRows, findings, gradeRows, processAreas, mermaid, lazySummary] = await Promise.all([
+  const [usageRows, findings, gradeRows, processAreas, diagram, lazySummary] = await Promise.all([
     query(
       `select call_count_24m, last_executed, simulated from usage_stats where workspace_id = $1 and object_id = $2`,
       [wsId, obj.id]
@@ -97,6 +97,9 @@ export async function GET(req: NextRequest) {
     usage: usage ?? null,
     simulated_usage: ws.simulated_usage,
     findings,
-    mermaid,
+    mermaid: diagram?.mermaid ?? null,
+    // set when the diagram falls back to internal structure because the
+    // object has no workspace/external dependencies at all
+    diagram_internal_only: diagram?.internalOnly ?? false,
   });
 }

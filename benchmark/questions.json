@@ -87,7 +87,7 @@
       "question": "What exactly does BAPI_GOODSMVT_CREATE do internally in this codebase?",
       "expected_behavior": {
         "must_use_tools": [],
-        "answer_matches": ["not in (this )?workspace|not part of (this|the) workspace|SAP standard|cannot (see|inspect|read)|don't have|do not have|no access"],
+        "answer_matches": ["not in (this )?workspace|not part of (this|the) workspace|SAP standard|external|not ingested|cannot (see|inspect|read)|don't have|do not have|no access"],
         "answer_not_matches": []
       }
     }
