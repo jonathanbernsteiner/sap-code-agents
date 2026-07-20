@@ -30,6 +30,26 @@ SCMON/ST03N export and uploads the CSV, matched on object name. Smallest
 change that makes retirement analysis real for MVP clients without SAP
 connectivity; the RFC extractor tile remains the eventual product answer.
 
+## 2026-07-20 — every section below the summary folds (defaults unchanged)
+
+User asked why Tier 1 / Tier 2 / the disposition table were not foldable like
+the rest. Correct challenge, and it exposed a conflation in the earlier pass:
+*collapsible* and *collapsed* are separate decisions, and the earlier
+"substance never folds" rule wrongly bundled them. Now everything below the
+executive summary and run snapshot uses CollapsibleCard; only the DEFAULT
+differs — disposition table, Tier 1 and Tier 2 render open (a cold reader
+still gets the whole assessment by scrolling; they simply gain the ability to
+put away what they have finished with), while the appendices (Tier 3,
+findings register, methodology, run history, suppressed debug) still start
+collapsed. Added a `primary` tone so substantive headers keep heading weight
+(#1B1817) and do not read as appendices; their titles now carry the counts
+("Tier 1 … (9)", "Object inventory & disposition (13 objects)" + SIMULATED
+badge), and the intro lines no longer repeat those counts. UI only — exports
+untouched. Gates: unit 81/81 · lint · tsc · build green. Deployed (dd8c126,
+Ready) and verified live: the three substantive sections aria-expanded=true,
+the four appendices false, and Tier 1 content hides on collapse and returns
+on reopen.
+
 ## 2026-07-20 — overview answers "what do we do"; one collapse pattern
 
 Two user-requested items. (1) The overview stated risk but never the action:
@@ -44,7 +64,7 @@ explanations) — grades and dispositions are near-isomorphic, so a second
 card would restate the grade bar; the one place they diverge (retirement
 overrides grade: a D object that is dead is FREE to remove, not expensive)
 is exactly what the sentence carries. (2) Collapsibility made a rule instead
-of a habit: new `components/ui/CollapsibleCard.tsx` (same caret, weight, hit
+of a habit (extended same day — see below): new `components/ui/CollapsibleCard.tsx` (same caret, weight, hit
 area, aria-expanded) now backs Tier 3, the findings register, the suppressed
 debug view, and — newly folded — Methodology & data provenance (read-once
 trust appendix, ~6 dense paragraphs) and Run history (operational log, grows
