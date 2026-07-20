@@ -2,10 +2,10 @@
 
 /**
  * Migration Report tab (report restructure). Section order:
- *   executive summary → run snapshot (frozen per run) → retirement
- *   candidates → Tier 1 grouped by rule → Tier 2 grouped by object →
- *   Tier 3 collapsed → findings register (flat, mirrors the CSV export) →
- *   run history.
+ *   executive summary → run snapshot (frozen per run) → object inventory &
+ *   disposition (carries the retirement columns) → Tier 1 grouped by rule →
+ *   Tier 2 grouped by object → Tier 3 collapsed → findings register (flat,
+ *   mirrors the CSV export) → run history.
  * The MD/CSV exports (lib/report/render.ts) follow the same order.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -17,7 +17,6 @@ import GradeBar from "../../../../../components/ui/GradeBar";
 import PipelineStages, { type StageView } from "../../../../../components/PipelineStages";
 import { buildRepoFileUrl, isRepoUrl, repoBaseUrl, repoDisplayName } from "../../../../../lib/source-links";
 import { methodologyParagraphs } from "../../../../../lib/report/methodology";
-import { computeQuadrants, QUADRANT_LABELS } from "../../../../../lib/report/prioritization";
 
 interface Finding {
   object_name: string;
@@ -124,6 +123,7 @@ interface InventoryRow {
   tier1_n: number;
   tier2_n: number;
   call_count_24m: string | null;
+  last_executed: string | null;
   usage_simulated: boolean | null;
   inbound_refs: number;
 }
@@ -370,8 +370,8 @@ export default function ReportTab() {
               </p>
 
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 16 }}>
-                <Stat label="Tier 1 (machine-verified)" value={snap.tiers["1"]} accent hint="Incompatibilities confirmed by deterministic checks — these will break in S/4HANA." />
-                <Stat label="Tier 2 (evidence-linked)" value={snap.tiers["2"]} hint="Suspected issues with cited code evidence; an expert should confirm them." />
+                <Stat label="Tier 1 · machine-verified" value={snap.tiers["1"]} accent hint="Confirmed by a rule-specific deterministic validator on the cited line — a static check over the parsed stored source (code, not a language model). These will break in S/4HANA." />
+                <Stat label="Tier 2 · evidence-linked" value={snap.tiers["2"]} hint="The cited code line is real and located verbatim in the source; an expert must confirm the interpretation." />
                 <Stat label="Affected objects" value={snap.affected_objects} hint="Objects with at least one Tier-1 or Tier-2 finding." />
                 <Stat
                   label="Retirement candidates"
@@ -381,9 +381,14 @@ export default function ReportTab() {
               </div>
 
               <div style={{ marginBottom: 16 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "#6E6660", marginBottom: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "#6E6660", marginBottom: 2 }}>
                   Migration risk grades
                 </div>
+                <p style={{ fontSize: 11, color: "#A49C95", margin: "0 0 8px 0" }}>
+                  A grade rolls up each object&apos;s findings above — worst finding wins: D = removed
+                  construct (redesign), C = machine-verified but adaptable, B = evidence-linked only,
+                  A = clean.
+                </p>
                 <GradeBar
                   grades={{ ...snap.grades, Ungraded: snap.grades.Ungraded ?? 0 }}
                   onClick={(g) => router.push(wsPath("objects", `?grade=${encodeURIComponent(g)}`))}
@@ -428,14 +433,29 @@ export default function ReportTab() {
             </Card>
           )}
 
-          {/* CO-09 — object inventory & disposition: the working table */}
+          {/* CO-09 — object inventory & disposition: the working table (one
+              row per object, incl. the retirement evidence columns) */}
           {data.run && data.inventory.length > 0 && (
             <Card>
-              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Object inventory &amp; disposition</h3>
+              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
+                Object inventory &amp; disposition
+                {data.simulated_usage && (
+                  <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "2px 8px" }}>
+                    SIMULATED USAGE DATA
+                  </span>
+                )}
+              </h3>
               <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-                One row per object. The disposition is deterministic: retirement
-                candidates are retired regardless of grade (dead code is deleted, not fixed); otherwise
-                grade D → Redesign, C → Adapt, B → Expert review, A → Keep.
+                One row per object — the action list of this report. The disposition is derived by
+                fixed rule, never by judgment: zero calls in 24 months and zero inbound references
+                → Retire (dead code is deleted, not fixed — these rows are the retirement
+                candidates); otherwise grade D → Redesign, C → Adapt, B → Expert review, A → Keep.
+                {!data.has_usage_data && (
+                  <> No usage data is available for this system — retirement analysis requires execution statistics.</>
+                )}
+                {data.has_usage_data && data.retirement.length === 0 && (
+                  <> Usage data present; no objects met the retirement criteria.</>
+                )}
                 {data.findings_in_retirement && data.findings_in_retirement.tier1 + data.findings_in_retirement.tier2 > 0 && (
                   <>
                     {" "}
@@ -468,6 +488,12 @@ export default function ReportTab() {
                       r.call_count_24m === null ? "—" : `${Number(r.call_count_24m).toLocaleString("en-US")}${r.usage_simulated ? " (sim.)" : ""}`,
                     nowrap: true,
                   },
+                  {
+                    header: "Last executed",
+                    render: (r) =>
+                      r.last_executed ? `${String(r.last_executed).slice(0, 10)}${r.usage_simulated ? " (sim.)" : ""}` : "—",
+                    nowrap: true,
+                  },
                   { header: "Inbound refs", render: (r) => String(r.inbound_refs), nowrap: true },
                   {
                     header: "Disposition",
@@ -488,96 +514,7 @@ export default function ReportTab() {
             </Card>
           )}
 
-          {/* CO-09 — prioritization quadrant */}
-          {data.run && data.inventory.length > 0 && (
-            <Card>
-              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
-                Prioritization (usage × risk)
-                {data.simulated_usage && (
-                  <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "2px 8px" }}>
-                    SIMULATED USAGE DATA
-                  </span>
-                )}
-              </h3>
-              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-                Usage × risk: grade C/D = at least one machine-verified finding; usage from execution
-                statistics.
-              </p>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                {(() => {
-                  const q = computeQuadrants(data.inventory);
-                  return QUADRANT_LABELS.filter(({ key }) => q[key].length > 0).map(({ key, label, hint }) => (
-                    <div
-                      key={key}
-                      style={{
-                        border: `1px solid ${key === "fixFirst" ? "#F04E0D" : "#E8E2DB"}`,
-                        backgroundColor: key === "fixFirst" ? "#FCEDE4" : "#FFFFFF",
-                        borderRadius: 8,
-                        padding: "10px 12px",
-                      }}
-                    >
-                      <div style={{ fontSize: 12.5, fontWeight: 600, color: key === "fixFirst" ? "#CC420B" : "#1B1817" }}>{label}</div>
-                      <div style={{ fontSize: 11, color: "#A49C95", marginBottom: 6 }}>{hint}</div>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-                        {q[key].map((name) => (
-                          <span key={name} style={{ fontSize: 11.5, fontFamily: "JetBrains Mono, monospace" }}>
-                            <ObjectLink name={name} wsPath={wsPath} />
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  ));
-                })()}
-              </div>
-            </Card>
-          )}
-
-          {/* 3 — retirement candidates */}
-          <Card>
-            <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
-              Retirement candidates
-              {data.simulated_usage && (
-                <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "2px 8px" }}>
-                  SIMULATED USAGE DATA
-                </span>
-              )}
-            </h3>
-            <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-              Objects nothing calls and that never ran in the last 24 months — likely safe to retire
-              instead of migrating. Determined purely from usage statistics and reference counts.
-            </p>
-            {!data.has_usage_data ? (
-              <p style={{ fontSize: 13, color: "#6E6660" }}>
-                No usage data is available for this system — retirement analysis requires execution statistics.
-              </p>
-            ) : data.retirement.length === 0 ? (
-              <p style={{ fontSize: 13, color: "#6E6660" }}>Usage data present; no objects met the retirement criteria.</p>
-            ) : (
-              <DataTable
-                rows={data.retirement}
-                rowKey={(r) => r.name}
-                columns={[
-                  {
-                    header: "Object",
-                    render: (r) => (
-                      <span style={{ fontFamily: "JetBrains Mono, monospace" }}>
-                        <ObjectLink name={r.name} wsPath={wsPath} />
-                      </span>
-                    ),
-                  },
-                  { header: "Type", render: (r) => r.object_type },
-                  { header: "Calls (24m)", render: (r) => `${r.call_count_24m}${r.simulated ? " (simulated)" : ""}`, nowrap: true },
-                  {
-                    header: "Last executed",
-                    render: (r) => (r.last_executed ? `${String(r.last_executed).slice(0, 10)}${r.simulated ? " (simulated)" : ""}` : "—"),
-                    nowrap: true,
-                  },
-                ]}
-              />
-            )}
-          </Card>
-
-          {/* 4 — Tier 1 grouped by rule */}
+          {/* 3 — Tier 1 grouped by rule */}
           <Card>
             <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
               Tier 1 — machine-verified by deterministic validators
@@ -590,7 +527,7 @@ export default function ReportTab() {
             <Tier1Groups findings={tiered(1)} wsPath={wsPath} fileUrl={fileUrl} />
           </Card>
 
-          {/* 5 — Tier 2 grouped by object */}
+          {/* 4 — Tier 2 grouped by object */}
           <Card>
             <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>
               Tier 2 — evidence-linked, needs expert review
@@ -603,7 +540,7 @@ export default function ReportTab() {
             <Tier2Groups findings={tiered(2)} wsPath={wsPath} fileUrl={fileUrl} />
           </Card>
 
-          {/* 6 — Tier 3 collapsed */}
+          {/* 5 — Tier 3 collapsed */}
           <Card>
             <button
               onClick={() => setShowTier3((s) => !s)}
@@ -614,7 +551,7 @@ export default function ReportTab() {
             {showTier3 && <div style={{ marginTop: 12 }}><FlatFindingList findings={tiered(3)} fileUrl={fileUrl} /></div>}
           </Card>
 
-          {/* 7 — findings register: the flat export table, one row per finding */}
+          {/* 6 — findings register: the flat export table, one row per finding */}
           {data.run && data.findings.length > 0 && (
             <FindingsRegister findings={data.findings} wsPath={wsPath} fileUrl={fileUrl} />
           )}
@@ -654,7 +591,7 @@ export default function ReportTab() {
             </p>
           </Card>
 
-          {/* 8 — run history */}
+          {/* 7 — run history */}
           {(runStatus?.history?.length ?? 0) > 0 && (
             <Card>
               <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Run history</h3>

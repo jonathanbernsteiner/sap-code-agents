@@ -162,7 +162,7 @@ describe("A3 — dedupeFindings", () => {
     expect(dedupeFindings([base, { ...base, line: 99 }])).toHaveLength(2);
   });
 
-  it("folds duplicate same-line LLM findings into one", () => {
+  it("drops same-line LLM rewordings instead of appending them to the detail", () => {
     const llm: DraftFinding = {
       ...base,
       ruleId: null,
@@ -175,6 +175,8 @@ describe("A3 — dedupeFindings", () => {
     };
     const out = dedupeFindings([llm, { ...llm, title: "18-char material number" }]);
     expect(out).toHaveLength(1);
-    expect(out[0].detail).toContain("Also reported for this line: 18-char material number");
+    expect(out[0].title).toBe("Legacy MATNR length"); // first occurrence wins
+    expect(out[0].detail).toBe("detail");
+    expect(out[0].detail).not.toContain("Also reported for this line");
   });
 });

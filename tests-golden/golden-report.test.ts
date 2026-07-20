@@ -307,15 +307,12 @@ describe("golden report — example-manufacturer", () => {
     expect(data.recommended_actions).toContain("re-run the report after cleanup");
   });
 
-  it("markdown export follows the restructured section order", () => {
+  it("markdown export follows the consolidated section order (two data surfaces)", () => {
     const md = renderMarkdown(data);
     const order = [
-      "## Report metadata",
+      "## Report metadata & run snapshot",
       "## Executive summary",
-      "## Run snapshot",
       "## Object inventory & disposition",
-      "## Prioritization (usage × risk)",
-      "## Retirement candidates",
       "## Tier 1 — machine-verified",
       "## Tier 2 — evidence-linked",
       "## Methodology & data provenance",
@@ -335,6 +332,40 @@ describe("golden report — example-manufacturer", () => {
       const tier1Part = md.slice(md.indexOf("## Tier 1"), md.indexOf("## Tier 2"));
       const occurrences = tier1Part.split(mkpfReplacements[0].replacement).length - 1;
       expect(occurrences).toBe(1);
+    }
+  });
+
+  it("consolidation: removed sections stay removed and the disposition table absorbs retirement", () => {
+    const md = renderMarkdown(data);
+    // exactly one merged metadata table — no standalone snapshot, quadrant or
+    // retirement sections
+    expect(md).not.toContain("## Run snapshot");
+    expect(md).not.toContain("## Prioritization");
+    expect(md).not.toContain("## Retirement candidates");
+    // the disposition table carries the retirement evidence columns
+    const invHeader = md.split("\n").find((l) => l.startsWith("| Object | Type | Process areas |"));
+    expect(invHeader).toContain("| Last executed |");
+    // retirement candidates appear as Retire rows with their usage evidence
+    for (const r of data.retirement) {
+      const row = md.split("\n").find((l) => l.startsWith(`| ${r.name} |`));
+      expect(row, `retirement candidate ${r.name} missing from disposition table`).toBeTruthy();
+      expect(row).toContain("| Retire |");
+    }
+    // tier/grade definitions appear at first use (header + metadata intro)
+    expect(md).toContain("Evidence tiers, used throughout");
+    expect(md).toContain("A risk grade rolls up each object's findings");
+  });
+
+  it("Tier-2 findings carry no per-finding boilerplate and no folded rewordings", () => {
+    const md = renderMarkdown(data);
+    const csv = renderCsv(data);
+    for (const out of [md, csv]) {
+      expect(out).not.toContain("Also reported for this line");
+      expect(out).not.toContain("Evidence-linked (verbatim citation located in source");
+    }
+    for (const f of data.findings.filter((x) => x.tier === 2)) {
+      expect(f.detail, `${f.object_name}: ${f.title}`).not.toMatch(/^Evidence-linked \(verbatim/);
+      expect(f.detail).not.toContain("Also reported for this line");
     }
   });
 

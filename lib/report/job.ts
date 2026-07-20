@@ -155,10 +155,13 @@ async function loadCarriedTier2(wsId: string, objects: DbObject[]): Promise<Draf
   for (const r of rows) {
     const obj = objects.find((o) => o.id === r.object_id);
     if (!obj) continue;
-    // strip previous merge annotations so re-merging does not stack them
+    // strip previous merge annotations so re-merging does not stack them, and
+    // the legacy per-finding "Evidence-linked (…)" prefix — that statement now
+    // lives once in the Tier 2 section intro, not on every finding
     const baseDetail = r.detail
       .replace(/\n\nSame root cause at \d+ further location[^]*$/, "")
-      .replace(/\n\nAlso reported for this line:[^]*$/, "");
+      .replace(/\n\nAlso reported for this line:[^]*$/, "")
+      .replace(/^Evidence-linked \(verbatim citation located in source; interpretation needs expert review\): /, "");
     const citations = [
       { file: r.evidence_file, line: r.evidence_line, evidence: r.evidence },
       ...(r.extra_evidence ?? []),
@@ -285,7 +288,9 @@ ${obj.source.slice(0, LLM_SOURCE_LIMIT)}
               ruleId: null,
               tier: 2,
               title: f.title,
-              detail: `Evidence-linked (verbatim citation located in source; interpretation needs expert review): ${f.description}`,
+              // the evidence-tier statement is made once in the Tier 2 section
+              // intro; the finding carries only its own claim
+              detail: f.description,
               file: located.file,
               line: located.line,
               evidence: segment ? contextWindow(segment.text, located.line) : located.verbatim,

@@ -109,10 +109,10 @@ export default function OverviewTab() {
             <Card>
               <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Migration risk grades</h3>
               <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-                Each object gets a grade from A (clean) to D (needs rework) based on the S/4HANA
-                incompatibilities the latest report run (
-                {String(data.run.finished_at).slice(0, 16).replace("T", " ")}) found in it. Click a grade to
-                see its objects.
+                Each object gets a grade rolled up from the findings the latest report run (
+                {String(data.run.finished_at).slice(0, 16).replace("T", " ")}) made in it — worst finding
+                wins: D = uses a construct removed outright (redesign), C = machine-verified but adaptable
+                findings, B = evidence-linked findings only, A = clean. Click a grade to see its objects.
               </p>
               <GradeBar grades={data.grades} onClick={gotoGrade} detailed />
             </Card>
@@ -211,13 +211,15 @@ export default function OverviewTab() {
             <Card>
               <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Findings summary</h3>
               <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
-                S/4HANA incompatibilities found in the latest report run. Tier 1 = machine-verified by
-                static checks; Tier 2 = flagged with linked evidence but not machine-confirmed.
+                The findings behind the grades above — a grade rolls them up per object. Tier 1 ·
+                machine-verified: a rule-specific deterministic validator (a static check over the parsed
+                stored source — code, not a language model) confirmed each finding on its cited line.
+                Tier 2 · evidence-linked: the cited line is real; an expert must confirm the interpretation.
               </p>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 12 }}>
                 <Stat label="Tier 1 — high severity" value={num(sev(1, "high"))} accent hint="Machine-verified, blocks migration: the construct is removed outright in S/4HANA." />
                 <Stat label="Tier 1 — medium severity" value={num(sev(1, "medium"))} hint="Machine-verified but adaptable — behavior changes rather than removal." />
-                <Stat label="Tier 2 (evidence-linked)" value={num(tierTotal(2))} hint="Flagged with linked code evidence; needs human review to confirm." />
+                <Stat label="Tier 2 — evidence-linked" value={num(tierTotal(2))} hint="Cited code evidence located verbatim; needs expert review to confirm." />
                 <Stat
                   label="Retirement candidates"
                   value={data.retirement_candidates === null ? "n/a" : num(data.retirement_candidates)}

@@ -1,5 +1,38 @@
 # PROGRESS — single source of truth for the autopilot run
 
+## 2026-07-20 — report consolidation (user review): fewer surfaces, sharper copy
+
+User walked the overview + report with all four exports and challenged the
+first proposal down to a strictly-shorter change set. Executed exactly that
+set: (1) "Report metadata" + "Run snapshot" merged into ONE table
+(`metadataSnapshotPairs`, MD/PDF; the duplicated object-count/grade/usage
+rows are gone); (2) "Prioritization (usage × risk)" deleted everywhere and
+`lib/report/prioritization.ts` removed — every cell was derivable from the
+disposition table; (3) standalone "Retirement candidates" table deleted;
+the disposition table absorbed `Last executed` (new inventory column in
+data.ts) and the retirement-condition statement, so retire rows carry their
+evidence inline; (4) generator dedupe: same-line LLM rewordings are now
+DROPPED (no more "Also reported for this line" stacking) and the per-finding
+"Evidence-linked (…)" boilerplate is no longer stamped — stated once in the
+Tier-2 section intro; carried-forward findings strip the legacy prefix so
+stored details converge clean; (5) copy: evidence tiers defined at first use
+(MD/PDF header, overview + report subtitles), grade↔finding rollup rule
+stated once where grades first appear (`GRADE_ROLLUP_NOTE`), disposition
+rule at the point of consumption (`DISPOSITION_RULE_NOTE`) — "derived by
+fixed rule, never by judgment", tier labels paired as "Tier 1 ·
+machine-verified" with the precise validator-mechanism tooltip; (6) grade
+palette extracted to dependency-free `lib/grade-scale.ts` (GradeBadge
+re-exports) and the PDF now draws the same stacked GradeBar (segments +
+legend, same hexes) instead of a text-only grade line. Report is now exactly
+two data surfaces: per-object action table + per-finding evidence sections.
+Gates: unit 75/75 (dedupe test updated to assert dropping, not folding) ·
+lint clean · tsc clean · build green · **golden 24/24** (extended, never
+weakened: +2 tests pinning the removed sections stay removed, retirement
+lives as Retire rows with Last-executed, no boilerplate/reworded dupes in
+MD+CSV, definitions present). Golden run refreshed example-manufacturer in
+the prod DB with the clean generator output. Deploy + production export
+verification recorded below when done.
+
 ## 2026-07-20 — Connections gets the second-level section sidebar
 
 User request: Connections should use the same section-sidebar layout as the

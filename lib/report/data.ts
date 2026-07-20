@@ -10,8 +10,9 @@
  *    stored by the report job; for runs predating the restructure they are
  *    recomputed with the same SQL / deterministic template
  *
- * Section order (report restructure): executive summary → run snapshot →
- * retirement candidates → Tier 1 grouped by rule → Tier 2 grouped by object
+ * Section order (report restructure): metadata & run snapshot (one merged
+ * table) → executive summary → object inventory & disposition (includes the
+ * retirement columns) → Tier 1 grouped by rule → Tier 2 grouped by object
  * → Tier 3. The findings ordering below matches: Tier 1 sorts by rule first,
  * Tier 2/3 by object.
  */
@@ -80,6 +81,7 @@ export interface InventoryRow {
   tier1_n: number;
   tier2_n: number;
   call_count_24m: string | null;
+  last_executed: string | null;
   usage_simulated: boolean | null;
   inbound_refs: number;
 }
@@ -255,7 +257,7 @@ export async function getReportData(
                 d.grade, d.disposition, coalesce(d.is_retirement_candidate, false) as is_retirement_candidate,
                 (select count(*) from findings f where f.object_id = o.id and f.tier = 1 and not f.suppressed)::int as tier1_n,
                 (select count(*) from findings f where f.object_id = o.id and f.tier = 2 and not f.suppressed)::int as tier2_n,
-                u.call_count_24m, u.simulated as usage_simulated,
+                u.call_count_24m, u.last_executed, u.simulated as usage_simulated,
                 (select count(*) from call_edges e
                  where e.workspace_id = $1 and e.callee_id = o.id and e.caller_id <> o.id)::int as inbound_refs
          from objects o

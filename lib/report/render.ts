@@ -4,10 +4,12 @@
  * lib/report/data.ts: no LLM anywhere near the numbers.
  *
  * Section order (report restructure, identical on-screen and in MD):
- *   metadata → executive summary → run snapshot → retirement candidates →
+ *   metadata & run snapshot (one merged table) → executive summary →
+ *   object inventory & disposition (carries the retirement columns) →
  *   Tier 1 grouped by rule → Tier 2 grouped by object → Tier 3.
- * CSV: columns unchanged; rows follow the same order (data.findings is
- * already sorted Tier 1 by rule, Tier 2/3 by object).
+ * Exactly two data surfaces: the per-object action table and the per-finding
+ * evidence sections. CSV: columns unchanged; rows follow the same order
+ * (data.findings is already sorted Tier 1 by rule, Tier 2/3 by object).
  */
 import { PRODUCT_NAME } from "../config";
 import { isRepoUrl } from "../source-links";
@@ -18,7 +20,6 @@ import {
   type ReportData,
   type ReportFindingRow,
 } from "./data";
-import { computeQuadrants, QUADRANT_LABELS } from "./prioritization";
 
 const CATEGORY_LABELS: Record<string, string> = {
   abap: "ABAP programs & classes",
@@ -39,21 +40,63 @@ function usageStatus(data: ReportData): string {
   return data.simulated_usage ? "present — SIMULATED (synthetic usage data, deterministic model)" : "present";
 }
 
-function metadataPairs(data: ReportData, opts: { mdLinks?: boolean } = {}): [string, string][] {
+/**
+ * One merged table: report identity + the run's frozen snapshot numbers.
+ * (Previously two tables — "Report metadata" and "Run snapshot" — that
+ * repeated each other's object count, grades and usage rows.)
+ */
+export function metadataSnapshotPairs(data: ReportData, opts: { mdLinks?: boolean } = {}): [string, string][] {
   // provenance: repo URLs become links in Markdown (plain URLs elsewhere);
   // fixture markers ("fixtures", "abapgit-cache") stay plain text
   const source = opts.mdLinks && isRepoUrl(data.source) ? `<${data.source}>` : data.source;
-  return [
+  const pairs: [string, string][] = [
     ["System", data.workspace],
     ["Source", source],
     ["Generated at", data.run ? new Date(data.run.finished_at).toISOString() : "no report run recorded"],
     ["Report run ID", data.run?.id ?? "n/a"],
     ["Objects analyzed", String(data.run?.objects_analyzed ?? data.headline.total_objects)],
     ["Parse success rate", data.headline.parse_rate],
-    ["Usage data", usageStatus(data)],
-    ["Risk grades", gradeDistributionLine(data)],
   ];
+  const snap = data.snapshot;
+  if (!snap) {
+    pairs.push(["Usage data", usageStatus(data)], ["Risk grades", gradeDistributionLine(data)]);
+    return pairs;
+  }
+  const sim = snap.usage.simulated ? " — SIMULATED (synthetic usage data, deterministic model)" : "";
+  pairs.push(
+    ["Tier 1 findings (machine-verified)", String(snap.tiers["1"])],
+    ["Tier 2 findings (evidence-linked)", String(snap.tiers["2"])],
+    ["Affected objects (Tier 1+2)", String(snap.affected_objects)],
+    ["Risk grades", gradeDistributionLine(data)],
+    [
+      "Usage data",
+      snap.usage.rows === 0
+        ? "none available"
+        : `${snap.usage.coverage_pct}% coverage (${snap.usage.rows} of ${snap.total_objects} objects)${sim}`,
+    ],
+    ["Object categories", snap.categories.map((c) => `${categoryLabel(c.category)}: ${c.n}`).join(" · ")],
+    [
+      `Retirement candidates${snap.usage.simulated ? " (simulated usage)" : ""}`,
+      snap.retirement_candidates === null ? "n/a — no usage data" : String(snap.retirement_candidates),
+    ]
+  );
+  if (data.findings_in_retirement && data.findings_in_retirement.tier1 + data.findings_in_retirement.tier2 > 0) {
+    pairs.push([
+      "Findings in retirement candidates",
+      `${data.findings_in_retirement.tier1} Tier-1 · ${data.findings_in_retirement.tier2} Tier-2 — leave scope if retired instead of fixed`,
+    ]);
+  }
+  return pairs;
 }
+
+/**
+ * The grade↔finding relationship, stated once where grades first appear.
+ * Shared verbatim by the MD and PDF renderers.
+ */
+export const GRADE_ROLLUP_NOTE =
+  "A risk grade rolls up each object's findings — worst finding wins: " +
+  "D = uses a construct removed outright (redesign), C = machine-verified but adaptable findings (adapt), " +
+  "B = evidence-linked findings only (expert review), A = clean.";
 
 /** Stable grouping helper that preserves the incoming (already sorted) order. */
 function groupBy<T>(rows: T[], key: (r: T) => string): Map<string, T[]> {
@@ -163,89 +206,41 @@ function tier3Section(rows: ReportFindingRow[]): string | null {
   );
 }
 
-function runSnapshotSection(data: ReportData): string {
-  const snap = data.snapshot;
-  if (!snap) return `## Run snapshot\n\nNo report run yet — the snapshot freezes once a run finishes.`;
-  const sim = snap.usage.simulated ? " — SIMULATED" : "";
-  const usage =
-    snap.usage.rows === 0
-      ? "none available"
-      : `${snap.usage.coverage_pct}% (${snap.usage.rows} of ${snap.total_objects} objects)${sim}`;
-  const categories = snap.categories
-    .map((c) => `${categoryLabel(c.category)}: ${c.n}`)
-    .join(" · ");
-  const retirement =
-    snap.retirement_candidates === null ? "n/a — no usage data" : String(snap.retirement_candidates);
-  return `## Run snapshot
+/**
+ * The disposition derivation rule, stated at the point of consumption (the
+ * table intro doubles as the column-header explanation in MD). Shared by the
+ * MD and PDF renderers; the on-screen table states the same rule.
+ */
+export const DISPOSITION_RULE_NOTE =
+  "The disposition is derived by fixed rule, never by judgment: zero calls in 24 months and zero inbound " +
+  "references → Retire (dead code is deleted, not fixed — these rows ARE the retirement candidates); " +
+  "otherwise grade D → Redesign, C → Adapt, B → Expert review, A → Keep.";
 
-Frozen when this run finished — every number computed by SQL, Tier 3 never counted.
-
-| Metric | Value |
-| --- | --- |
-| Tier 1 findings (machine-verified) | ${snap.tiers["1"]} |
-| Tier 2 findings (evidence-linked) | ${snap.tiers["2"]} |
-| Affected objects (Tier 1+2) | ${snap.affected_objects} |
-| Total objects | ${snap.total_objects} |
-| Risk grades | ${gradeDistributionLine(data)} |
-| Usage data coverage | ${usage} |
-| Object categories | ${categories} |
-| Retirement candidates${snap.usage.simulated ? " (simulated usage)" : ""} | ${retirement} |${
-    data.findings_in_retirement && data.findings_in_retirement.tier1 + data.findings_in_retirement.tier2 > 0
-      ? `\n| Findings in retirement candidates | ${data.findings_in_retirement.tier1} Tier-1 · ${data.findings_in_retirement.tier2} Tier-2 — leave scope if retired instead of fixed |`
-      : ""
-  }`;
-}
-
-/** CO-09 — the consultant's working table: one row per object. */
+/** CO-09 — the consultant's working table: one row per object, including the
+ *  retirement evidence (calls, last executed, inbound refs). */
 function inventorySection(data: ReportData): string | null {
   if (data.inventory.length === 0) return null;
-  const sim = data.simulated_usage ? " (simulated)" : "";
+  const usageNote = retirementStatement(data);
   const rows = data.inventory
     .map((r) => {
       const usage =
         r.call_count_24m === null ? "—" : `${r.call_count_24m}${r.usage_simulated ? " (sim.)" : ""}`;
+      const lastExec = r.last_executed
+        ? `${String(r.last_executed).slice(0, 10)}${r.usage_simulated ? " (sim.)" : ""}`
+        : "—";
       const disposition = r.disposition ? DISPOSITION_LABELS[r.disposition] ?? r.disposition : "ungraded";
-      return `| ${r.name} | ${r.object_type} | ${(r.process_areas ?? []).join("; ") || "—"} | ${r.grade ?? "—"} | ${r.tier1_n} | ${r.tier2_n} | ${usage} | ${r.inbound_refs} | ${disposition} |`;
+      return `| ${r.name} | ${r.object_type} | ${(r.process_areas ?? []).join("; ") || "—"} | ${r.grade ?? "—"} | ${r.tier1_n} | ${r.tier2_n} | ${usage} | ${lastExec} | ${r.inbound_refs} | ${disposition} |`;
     })
     .join("\n");
   return (
-    `## Object inventory & disposition\n\n` +
-    `One row per object. The disposition is deterministic: retirement candidates are retired regardless of grade (dead code is deleted, not fixed); otherwise grade D → Redesign, C → Adapt, B → Expert review, A → Keep. Usage${sim} and reference counts are the prioritization inputs.\n\n` +
-    `| Object | Type | Process areas | Grade | Tier 1 | Tier 2 | Calls (24m) | Inbound refs | Disposition |\n` +
-    `| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n` +
+    `## Object inventory & disposition${data.simulated_usage ? " — usage is SIMULATED" : ""}\n\n` +
+    `One row per object — the action list of this report. ${DISPOSITION_RULE_NOTE}` +
+    (usageNote ? ` ${usageNote}` : "") +
+    `\n\n` +
+    `| Object | Type | Process areas | Grade | Tier 1 | Tier 2 | Calls (24m) | Last executed | Inbound refs | Disposition |\n` +
+    `| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n` +
     rows
   );
-}
-
-/** CO-09 — usage × risk quadrant. */
-function prioritizationSection(data: ReportData): string | null {
-  if (data.inventory.length === 0 || !data.run) return null;
-  const q = computeQuadrants(data.inventory);
-  const body = QUADRANT_LABELS.filter(({ key }) => q[key].length > 0)
-    .map(({ key, label, hint }) => `| ${label} | ${hint} | ${q[key].join(", ")} |`)
-    .join("\n");
-  return (
-    `## Prioritization (usage × risk)\n\n` +
-    `Grade C/D = at least one machine-verified finding; usage from execution statistics${data.simulated_usage ? " (SIMULATED)" : ""}.\n\n` +
-    `| Quadrant | Reading | Objects |\n| --- | --- | --- |\n${body}`
-  );
-}
-
-function retirementSection(data: ReportData): string {
-  const note = retirementStatement(data);
-  const body = note
-    ? note
-    : `Objects with zero executions in 24 months and no inbound references from other objects.\n\n` +
-      `| Object | Type | Calls (24m) | Last executed |\n| --- | --- | --- | --- |\n` +
-      data.retirement
-        .map(
-          (r) =>
-            `| ${r.name} | ${r.object_type} | ${r.call_count_24m}${r.simulated ? " (simulated)" : ""} | ${
-              r.last_executed ? `${r.last_executed}${r.simulated ? " (simulated)" : ""}` : "—"
-            } |`
-        )
-        .join("\n");
-  return `## Retirement candidates (pure SQL)${data.retirement.length && data.simulated_usage ? " — SIMULATED usage data" : ""}\n\n${body}`;
 }
 
 export function renderMarkdown(data: ReportData): string {
@@ -256,10 +251,7 @@ export function renderMarkdown(data: ReportData): string {
       data.executive_summary ??
       "No report run yet — the executive summary is generated when a run finishes."
     }${data.recommended_actions ? `\n\n**${data.recommended_actions}**` : ""}`,
-    runSnapshotSection(data),
     inventorySection(data),
-    prioritizationSection(data),
-    retirementSection(data),
     tier1Section(byTier(1)),
     tier2Section(byTier(2)),
     tier3Section(byTier(3)),
@@ -271,14 +263,21 @@ export function renderMarkdown(data: ReportData): string {
 
   return `# S/4HANA migration report — ${data.workspace}
 
-Generated by ${PRODUCT_NAME}. All counts are computed by SQL; Tier 3 items are
-unverified observations and are **excluded from headline numbers**.
+Generated by ${PRODUCT_NAME}. Evidence tiers, used throughout: **Tier 1 —
+machine-verified** (a rule-specific deterministic validator confirmed the
+incompatibility on the cited line); **Tier 2 — evidence-linked** (the citation
+was located verbatim in the stored source; an expert must confirm the
+interpretation); **Tier 3 — unverified** observations, excluded from every
+headline number. All counts are computed by SQL.
 ${data.simulated_usage ? `\n> **Note:** usage statistics in this system are **SIMULATED** (synthetic usage data, deterministic model).\n` : ""}
-## Report metadata
+## Report metadata & run snapshot
+
+What was analyzed and the run's frozen headline numbers — one table, every
+number computed by SQL when the run finished. ${GRADE_ROLLUP_NOTE}
 
 | Field | Value |
 | --- | --- |
-${metadataPairs(data, { mdLinks: true })
+${metadataSnapshotPairs(data, { mdLinks: true })
   .map(([k, v]) => `| ${k} | ${v} |`)
   .join("\n")}
 

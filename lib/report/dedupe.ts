@@ -77,14 +77,10 @@ export function dedupeFindings(drafts: DraftFinding[]): DraftFinding[] {
         token: tokens.join(", "),
       });
     } else {
-      // same-line LLM (or scan-rule) findings: keep the first, fold the rest in
-      const merged = { ...first };
-      for (const extra of group.slice(1)) {
-        if (extra.title !== merged.title) {
-          merged.detail += `\n\nAlso reported for this line: ${extra.title} — ${extra.detail}`;
-        }
-      }
-      out.push(merged);
+      // same-line LLM (or scan-rule) findings are restatements of one claim
+      // (both already passed the claim-evidence check against the same line):
+      // keep the first, drop the rewordings — never append them to the detail
+      out.push(first);
     }
   }
   return out;
