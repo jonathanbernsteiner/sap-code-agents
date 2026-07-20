@@ -99,11 +99,28 @@ export default function OverviewTab() {
             <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 12 }}>
               What was ingested from this system&apos;s custom code and how completely it could be analyzed.
             </p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12 }}>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
               <Stat label="Objects" value={num(data.header.objects)} hint="Custom code objects ingested: programs, classes, tables, enhancements, interfaces." />
               <Stat label="Call edges" value={num(data.header.edges)} hint="Detected calls between objects — who uses whom." />
               <Stat label="Table accesses" value={num(data.header.table_accesses)} hint="Places where code reads or writes a database table." />
               <Stat label="Parse success" value={data.header.parse_rate} hint="Share of objects the ABAP parser understood fully." />
+              {/* Usage coverage sits with parse success: both measure how
+                  complete the INPUT is, not what was found. Stated in both
+                  states so a missing retirement analysis is never silent. */}
+              {data.usage.rows === 0 ? (
+                <Stat
+                  label="Usage coverage"
+                  value="None"
+                  hint="Retirement analysis unavailable. Execution statistics come from the SAP system itself (ST03N / SCMON / UPL); a source repository carries none, and nothing is estimated in their absence."
+                />
+              ) : (
+                <Stat
+                  label="Usage coverage"
+                  value={`${data.usage.coverage_pct}%`}
+                  badge={data.simulated_usage ? "SIMULATED" : undefined}
+                  hint={`${num(data.usage.rows)} of ${num(data.header.objects)} objects have execution statistics — what identifies dead code you can retire instead of migrating.`}
+                />
+              )}
             </div>
           </Card>
 
@@ -134,42 +151,10 @@ export default function OverviewTab() {
             </Card>
           )}
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-            {/* 3 — usage data coverage */}
-            <Card>
-              <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Usage data coverage</h3>
-              <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 10 }}>
-                How many objects have production usage statistics (how often they actually run). This is
-                what identifies dead code you can retire instead of migrating.
-              </p>
-              {data.usage.rows === 0 ? (
-                <>
-                  <p style={{ fontSize: 13, color: "#6E6660", marginBottom: 6 }}>
-                    No usage data — retirement analysis unavailable.
-                  </p>
-                  <p style={{ fontSize: 12, color: "#A49C95", margin: 0, lineHeight: 1.5 }}>
-                    Execution statistics come from the SAP system itself (ST03N / SCMON / UPL); a source
-                    repository carries none. Nothing is estimated in their absence.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <div style={{ fontSize: 22, fontWeight: 600, color: "#1B1817" }}>
-                    {data.usage.coverage_pct}%
-                    {data.simulated_usage && (
-                      <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 6, padding: "2px 8px", verticalAlign: "middle" }}>
-                        SIMULATED
-                      </span>
-                    )}
-                  </div>
-                  <p style={{ fontSize: 12, color: "#6E6660", marginTop: 4 }}>
-                    {num(data.usage.rows)} of {num(data.header.objects)} objects have usage statistics.
-                  </p>
-                </>
-              )}
-            </Card>
-
-            {/* 4 — categories */}
+          {/* 3 — what the system is made of, side by side: object categories
+              (technical shape) and process coverage (business shape). Usage
+              coverage moved up into the ingestion stats. */}
+          <div style={{ display: "grid", gridTemplateColumns: data.process_areas.length > 0 ? "1fr 1fr" : "1fr", gap: 16 }}>
             <Card>
               <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Object categories</h3>
               <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 10 }}>
@@ -190,11 +175,10 @@ export default function OverviewTab() {
                 </p>
               )}
             </Card>
-          </div>
 
-          {/* Process coverage (CO-05) — objects per business process area,
-              derived from table accesses via the seeded table_process_map */}
-          {data.process_areas.length > 0 && (
+            {/* Process coverage (CO-05) — objects per business process area,
+                derived from table accesses via the seeded table_process_map */}
+            {data.process_areas.length > 0 && (
             <Card>
               <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Process coverage</h3>
               <p style={{ fontSize: 12, color: "#A49C95", marginBottom: 10 }}>
@@ -213,9 +197,10 @@ export default function OverviewTab() {
                 ))}
               </div>
             </Card>
-          )}
+            )}
+          </div>
 
-          {/* 5 — findings summary (only once a run exists) */}
+          {/* 4 — findings summary (only once a run exists) */}
           {data.run && (
             <Card>
               <h3 style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Findings summary</h3>
@@ -258,10 +243,17 @@ export default function OverviewTab() {
   );
 }
 
-function Stat({ label, value, accent, hint }: { label: string; value: string; accent?: boolean; hint?: string }) {
+function Stat({ label, value, accent, hint, badge }: { label: string; value: string; accent?: boolean; hint?: string; badge?: string }) {
   return (
     <div>
-      <div style={{ fontSize: 20, fontWeight: 600, color: accent ? "#CC420B" : "#1B1817" }}>{value}</div>
+      <div style={{ fontSize: 20, fontWeight: 600, color: accent ? "#CC420B" : "#1B1817" }}>
+        {value}
+        {badge && (
+          <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 600, color: "#CC420B", backgroundColor: "#FCEDE4", borderRadius: 5, padding: "2px 6px", verticalAlign: "middle" }}>
+            {badge}
+          </span>
+        )}
+      </div>
       <div style={{ fontSize: 12, color: "#6E6660" }}>{label}</div>
       {hint && <div style={{ fontSize: 11, color: "#A49C95", marginTop: 3, lineHeight: 1.45 }}>{hint}</div>}
     </div>
