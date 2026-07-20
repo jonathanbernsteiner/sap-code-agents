@@ -34,6 +34,23 @@ export interface ObjectIndex {
 
 const RESOLVE_PREFERENCE = ["CLAS", "INTF", "PROG", "FUGR"];
 
+/**
+ * Deterministic category from data already in the object row — no manifest
+ * needed, so GitHub-ingested systems categorize too. User-exit includes
+ * follow SAP's ZX* naming convention and hook into standard code, hence
+ * "enhancement"; unknown types stay null (shown as Uncategorized) rather
+ * than guessed. A fixture manifest still overrides per object.
+ */
+export function deriveCategory(objectType: string, name: string): string | null {
+  const type = objectType.toUpperCase();
+  if (type === "ENHO" || type === "SMOD") return "enhancement";
+  if (type === "PROG" && /^ZX/i.test(name)) return "enhancement";
+  if (type === "CLAS" || type === "PROG" || type === "FUGR") return "abap";
+  if (type === "TABL") return "custom_table";
+  if (type === "INTF") return "interface";
+  return null;
+}
+
 export async function insertObjects(
   workspaceId: string,
   objects: ExtractedObject[],
@@ -46,7 +63,7 @@ export async function insertObjects(
     const values: unknown[] = [];
     const rowsSql = batch
       .map((o, i) => {
-        const b = i * 7;
+        const b = i * 8;
         values.push(
           workspaceId,
           o.name,
@@ -54,13 +71,14 @@ export async function insertObjects(
           JSON.stringify(o.files),
           o.parseStatus,
           JSON.stringify(o.parseErrors),
-          o.source
+          o.source,
+          deriveCategory(o.type, o.name)
         );
-        return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7})`;
+        return `($${b + 1}, $${b + 2}, $${b + 3}, $${b + 4}, $${b + 5}, $${b + 6}, $${b + 7}, $${b + 8})`;
       })
       .join(",");
     const rows = await query<{ id: string; name: string; object_type: string }>(
-      `insert into objects (workspace_id, name, object_type, files, parse_status, parse_errors, source)
+      `insert into objects (workspace_id, name, object_type, files, parse_status, parse_errors, source, category)
        values ${rowsSql} returning id, name, object_type`,
       values
     );
@@ -77,7 +95,7 @@ export async function insertObjects(
       }
     }
   }
-  // categories from the fixture manifest, if any
+  // categories from the fixture manifest, if any — override the derivation
   for (const [name, category] of categories) {
     await query(`update objects set category = $1 where workspace_id = $2 and name = $3`, [
       category,
