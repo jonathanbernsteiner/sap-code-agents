@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Copy, Wrench } from "lucide-react";
+import { ArrowUp, Asterisk, Check, ChevronRight, Copy, Wrench } from "lucide-react";
 import Markdown from "../../../components/Markdown";
 import ChatSidebar, { type SessionInfo } from "../../../components/chat/ChatSidebar";
 import { useWorkspace, type WorkspaceInfo } from "../../../components/useWorkspace";
@@ -118,6 +118,55 @@ function ToolRow({ seg }: { seg: Extract<Segment, { type: "tool" }> }) {
           {JSON.stringify(seg.input, null, 2)}
         </pre>
       )}
+    </div>
+  );
+}
+
+// ---------- streaming activity line ----------
+
+/** Human label for what the agent is doing right now. */
+function activityLabel(m: Msg | undefined): string {
+  const segs = m?.segments ?? [];
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const s = segs[i];
+    if (s.type === "tool" && s.running) {
+      const name = typeof s.input.name === "string" ? s.input.name : "";
+      switch (s.name) {
+        case "search_objects":
+          return "Searching the codebase";
+        case "read_object":
+          return name ? `Reading ${name}` : "Reading source";
+        case "where_used":
+          return name ? `Tracing usages of ${name}` : "Tracing usages";
+        case "get_usage_stats":
+          return "Checking usage statistics";
+        default:
+          return `Running ${s.name}`;
+      }
+    }
+  }
+  return m?.content.trim() ? "Answering" : "Thinking";
+}
+
+function ActivityLine({ label }: { label: string }) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 7,
+        margin: "10px 0 2px",
+        fontSize: 13,
+        color: "#6E6660",
+      }}
+    >
+      <Asterisk size={15} strokeWidth={2.4} className="chat-activity-star" style={{ color: "#F04E0D", flexShrink: 0 }} />
+      <span>{label}</span>
+      <span style={{ display: "inline-flex", gap: 2, marginLeft: -2 }}>
+        <span className="chat-activity-dot">·</span>
+        <span className="chat-activity-dot">·</span>
+        <span className="chat-activity-dot">·</span>
+      </span>
     </div>
   );
 }
@@ -350,6 +399,88 @@ export default function ChatPage() {
   }
 
   const chips = chipsFor(current);
+  const isEmpty = messages.length === 0;
+
+  const composer = (
+    <div style={{ width: "100%" }}>
+      {!activeIsMine && (
+        <div
+          style={{
+            fontSize: 12,
+            color: "#6E6660",
+            backgroundColor: "#F3EFEA",
+            border: "1px solid #E8E2DB",
+            borderRadius: 10,
+            padding: "8px 12px",
+            marginBottom: 8,
+            textAlign: "center",
+          }}
+        >
+          A colleague&apos;s conversation — read-only. Start your own chat to continue the topic.
+        </div>
+      )}
+      <div
+        className="chat-composer"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          padding: "8px 8px 8px 18px",
+          borderRadius: 26,
+          border: "1px solid #E8E2DB",
+          backgroundColor: "#FFFFFF",
+          boxShadow: "0 2px 12px rgba(23,20,18,0.06)",
+        }}
+      >
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && send()}
+          autoFocus
+          placeholder={
+            !activeIsMine
+              ? "Read-only — this is a colleague's conversation"
+              : busy
+                ? "Working…"
+                : "Ask about this system's ABAP code…"
+          }
+          disabled={busy || !activeIsMine}
+          style={{
+            flex: 1,
+            fontSize: 14,
+            padding: "8px 0",
+            border: "none",
+            backgroundColor: "transparent",
+            color: "#1B1817",
+            outline: "none",
+            fontFamily: "inherit",
+          }}
+        />
+        <button
+          onClick={() => send()}
+          disabled={busy || !input.trim() || !activeIsMine}
+          aria-label="Send message"
+          title="Send"
+          style={{
+            width: 36,
+            height: 36,
+            flexShrink: 0,
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            borderRadius: 999,
+            border: "none",
+            cursor: busy || !input.trim() ? "default" : "pointer",
+            backgroundColor: busy || !input.trim() ? "#E8E2DB" : "#F04E0D",
+            color: busy || !input.trim() ? "#A49C95" : "#FFFFFF",
+            transition: "background-color 150ms ease",
+          }}
+        >
+          <ArrowUp size={17} strokeWidth={2.4} />
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div style={{ display: "flex", height: "calc(100vh - 56px)" }}>
@@ -370,20 +501,53 @@ export default function ChatPage() {
       <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
         <div ref={scrollRef} style={{ flex: 1, overflowY: "auto" }}>
           <div style={{ maxWidth: 760, margin: "0 auto", padding: "24px 24px 12px" }}>
-            {messages.length === 0 ? (
-              <div style={{ paddingTop: "18vh", textAlign: "center" }}>
-                <p style={{ fontSize: 14, color: "#6E6660", marginBottom: 24 }}>
+            {isEmpty ? (
+              <div
+                style={{
+                  paddingTop: "16vh",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                }}
+              >
+                <h1
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    fontSize: 26,
+                    fontWeight: 600,
+                    letterSpacing: "-0.01em",
+                    color: "#1B1817",
+                    margin: 0,
+                  }}
+                >
+                  <Asterisk size={26} strokeWidth={2.6} style={{ color: "#F04E0D" }} />
+                  What do you want to know?
+                </h1>
+                <p style={{ fontSize: 13, color: "#A49C95", margin: "10px 0 28px", textAlign: "center" }}>
                   Answers come only from retrieved evidence; unresolved references are marked.
                 </p>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
+                <div style={{ width: "100%", maxWidth: 640 }}>{composer}</div>
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: 8,
+                    justifyContent: "center",
+                    marginTop: 20,
+                    maxWidth: 640,
+                  }}
+                >
                   {chips.map((c) => (
                     <button
                       key={c}
+                      className="chat-chip"
                       onClick={() => send(c)}
                       disabled={busy || !selected}
                       style={{
                         fontSize: 13,
-                        color: "#1B1817",
+                        color: "#6E6660",
                         backgroundColor: "#FFFFFF",
                         border: "1px solid #E8E2DB",
                         borderRadius: 999,
@@ -425,9 +589,7 @@ export default function ChatPage() {
                           <Markdown key={j}>{seg.text}</Markdown>
                         )
                       )}
-                      {busy && i === messages.length - 1 && !(m.segments ?? []).length && (
-                        <div style={{ fontSize: 14, color: "#A49C95" }}>…</div>
-                      )}
+                      {busy && i === messages.length - 1 && <ActivityLine label={activityLabel(m)} />}
                       {!(busy && i === messages.length - 1) && m.content && (
                         <div style={{ marginTop: 2 }}>
                           <CopyButton text={m.content} />
@@ -441,79 +603,14 @@ export default function ChatPage() {
           </div>
         </div>
 
-        {/* Composer — fixed at the bottom of the centered column.
+        {/* Composer — centered mid-screen on the empty state (rendered above),
+            docked at the bottom once a conversation exists.
             Read-only for colleagues' sessions (company chats view). */}
-        <div style={{ maxWidth: 760, width: "100%", margin: "0 auto", padding: "8px 24px 20px" }}>
-          {!activeIsMine && (
-            <div
-              style={{
-                fontSize: 12,
-                color: "#6E6660",
-                backgroundColor: "#F3EFEA",
-                border: "1px solid #E8E2DB",
-                borderRadius: 10,
-                padding: "8px 12px",
-                marginBottom: 8,
-                textAlign: "center",
-              }}
-            >
-              A colleague&apos;s conversation — read-only. Start your own chat to continue the
-              topic.
-            </div>
-          )}
-          <div
-            style={{
-              display: "flex",
-              gap: 8,
-              padding: 6,
-              borderRadius: 14,
-              border: "1px solid #E8E2DB",
-              backgroundColor: "#FFFFFF",
-              boxShadow: "0 2px 12px rgba(23,20,18,0.06)",
-            }}
-          >
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && send()}
-              placeholder={
-                !activeIsMine
-                  ? "Read-only — this is a colleague's conversation"
-                  : busy
-                    ? "Working…"
-                    : "Ask about this system's ABAP code…"
-              }
-              disabled={busy || !activeIsMine}
-              style={{
-                flex: 1,
-                fontSize: 14,
-                padding: "8px 10px",
-                border: "none",
-                backgroundColor: "transparent",
-                color: "#1B1817",
-                outline: "none",
-                fontFamily: "inherit",
-              }}
-            />
-            <button
-              onClick={() => send()}
-              disabled={busy || !input.trim() || !activeIsMine}
-              style={{
-                fontSize: 14,
-                fontWeight: 600,
-                padding: "8px 18px",
-                borderRadius: 10,
-                border: "none",
-                cursor: busy || !input.trim() ? "default" : "pointer",
-                backgroundColor: busy || !input.trim() ? "#E8E2DB" : "#F04E0D",
-                color: busy || !input.trim() ? "#A49C95" : "#FFFFFF",
-                fontFamily: "inherit",
-              }}
-            >
-              Send
-            </button>
+        {!isEmpty && (
+          <div style={{ maxWidth: 760, width: "100%", margin: "0 auto", padding: "8px 24px 20px" }}>
+            {composer}
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
