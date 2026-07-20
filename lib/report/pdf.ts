@@ -105,6 +105,10 @@ function simpleTable(doc: Doc, headers: string[], widths: number[], rows: string
   const drawRow = (cells: string[], bold: boolean) => {
     ensureRoom(doc, 18);
     const y = doc.y;
+    doc.font(bold ? "Helvetica-Bold" : "Helvetica").fontSize(8.5);
+    // row height = tallest cell, so a wrapped cell never collides with the
+    // separator line drawn below the row
+    const rowH = Math.max(...cells.map((c, i) => doc.heightOfString(c, { width: widths[i] - 8 })));
     cells.forEach((c, i) => {
       doc
         .font(bold ? "Helvetica-Bold" : "Helvetica")
@@ -112,7 +116,7 @@ function simpleTable(doc: Doc, headers: string[], widths: number[], rows: string
         .fillColor(bold ? MUTED : INK)
         .text(c, xs[i], y, { width: widths[i] - 8 });
     });
-    doc.y = doc.y + 4;
+    doc.y = y + rowH + 4;
     doc.x = MARGIN;
     doc.moveTo(MARGIN, doc.y - 2).lineTo(MARGIN + widths.reduce((a, b) => a + b, 0), doc.y - 2).lineWidth(0.4).strokeColor(LINE).stroke();
   };
@@ -217,8 +221,8 @@ export function renderPdf(data: ReportData): Promise<Buffer> {
       // section title carries the SIMULATED badge → no per-cell (sim.) suffix
       simpleTable(
         doc,
-        ["Object", "Type", "Grade", "T1 · verified", "T2 · linked", "Calls (24m)", "Last exec", "Refs", "Disposition"],
-        [120, 34, 32, 47, 43, 52, 58, 28, 85],
+        ["Object", "Type", "Grade", "T1 · verified", "T2 · linked", "Calls 24m", "Last exec", "Refs", "Disposition"],
+        [150, 30, 28, 56, 50, 48, 50, 27, 60],
         data.inventory.map((r) => [
           r.name,
           r.object_type,
