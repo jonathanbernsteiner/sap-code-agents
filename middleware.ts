@@ -1,6 +1,6 @@
 /**
- * Session middleware (Change Order 03): refreshes the Supabase cookie
- * session and gates every route. Only the auth pages (login, forgot/reset
+ * Session middleware: refreshes the Supabase cookie session and gates every
+ * route. Only the auth pages (login, forgot/reset
  * password, invitation acceptance) and the auth callback are public.
  * API routes get a 401 here when no session cookie exists — unless the
  * request carries a Bearer token, which the route itself validates.

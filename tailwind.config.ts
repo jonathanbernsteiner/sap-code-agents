@@ -1,3 +1,4 @@
+// Tailwind CSS configuration — content globs and the warm-minimal theme.
 import type { Config } from "tailwindcss";
 
 const config: Config = {

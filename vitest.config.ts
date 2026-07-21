@@ -1,3 +1,4 @@
+// Vitest configuration — runs the unit suite under tests/.
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({

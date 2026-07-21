@@ -1,3 +1,4 @@
+// ESLint flat config — extends Next.js core-web-vitals and TypeScript rules.
 import { FlatCompat } from "@eslint/eslintrc";
 
 const compat = new FlatCompat({

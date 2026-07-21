@@ -1,3 +1,4 @@
+// Next.js configuration (App Router).
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
