@@ -1,12 +1,16 @@
-# SAP Code Agents
+# Engineering conventions
 
-ABAP codebase analysis tool: auto-docs per object, usage/retirement analysis, and
-evidence-tiered S/4HANA incompatibility findings. Next.js (App Router, TS) ·
-Supabase Postgres · Anthropic API · @abaplint/core · Vercel.
+Next.js (App Router, TypeScript) · Postgres (via `pg`) · @abaplint/core.
 
-**Read `README.md` for the product spec and core principles (no fabrication,
-numbers from SQL, evidence tiers, labeled simulated data, computed diagrams).
-These are hard requirements, not suggestions.**
+## Core principles (hard requirements)
+
+- **No fabrication.** State only what tools/queries retrieved; mark unresolved
+  object names visibly rather than guessing.
+- **Numbers come from SQL**, never from the LLM.
+- **Evidence tiers**: Tier 1 machine-verified by a deterministic validator,
+  Tier 2 evidence-linked, Tier 3 collapsed and never in headline numbers.
+- **Simulated data is labeled** everywhere it appears.
+- **Diagrams are computed** from graph edges; the LLM never writes Mermaid.
 
 ## Commands
 
@@ -16,16 +20,12 @@ These are hard requirements, not suggestions.**
 
 ## Environment
 
-- `.env.local` is the local source of truth (Anthropic + Supabase keys,
+- `.env.local` is the local source of truth (`ANTHROPIC_API_KEY`, Supabase keys,
   `DATABASE_URL`). Never commit it. Scripts load it via tsx `--env-file`.
-- DB access: `pg` over `DATABASE_URL` (full DDL rights). Supabase CLI is linked but
-  prefer direct SQL. `vercel env pull` returns `[SENSITIVE]` placeholders — never
-  overwrite `.env.local` with it.
-- Deploy: Vercel project `jonathanbernsteiners-projects/sap-code-agents`; env vars
-  already set for production/preview/development.
+- DB access: `pg` over `DATABASE_URL` (full DDL rights). Prefer direct SQL.
 
 ## UI
 
-All frontend follows `design-guidance/` (self-contained scaffold + palette:
-warm minimal, orange #F04E0D accent only for active/primary, no blues/cool grays).
-Copy its components; don't invent new styles.
+All frontend follows `design-guidance/` (palette: warm minimal, orange #F04E0D
+accent only for active/primary, no blues/cool grays). Copy its components;
+don't invent new styles.

@@ -33,7 +33,7 @@ npm run seed-rules             # upsert the S/4HANA incompatibility rules (lib/r
 npm run seed -- --workspace abapGit --source https://github.com/abapGit/abapGit
 npm run gen-usage              # regenerate fixtures/usage.csv (deterministic, fixed seed)
 npm run seed -- --workspace example-manufacturer --source fixtures
-npm run report                 # migration report batch job (both workspaces)
+npm run report                 # migration report batch job (both systems)
 npm run dev                    # http://localhost:3000
 ```
 
@@ -48,10 +48,10 @@ report-quality units), `npm run parse-proof` (parser gate), and
 This repository is public and has been cleaned for release: no API keys,
 credentials, or connection strings exist in any tracked file or anywhere in the
 git history, and `.env.local` was never committed (`.gitignore` blocks all env
-files except `.env.example`, which contains placeholders only). It is a
-portfolio/demonstration project released as-is under the MIT License (see
-`LICENSE`). It ships two example workspaces (the public abapGit repo and a
-synthetic `example-manufacturer` fixture set) and needs no proprietary SAP data
+files except `.env.example`, which contains placeholders only). Released as-is
+under the MIT License (see `LICENSE`). It ships two example systems (the public
+abapGit repo and a synthetic `example-manufacturer` fixture set) and needs no
+proprietary SAP data
 to run — copy `.env.example` to `.env.local`, supply your own Anthropic API key
 and a Postgres/Supabase database, then follow the Setup steps above. All example
 usage statistics are synthetic and labeled as such wherever they appear; no real
@@ -59,9 +59,9 @@ customer or SAP system data is included.
 
 ## Authentication & multi-tenancy
 
-Every account belongs to exactly one **company**; all workspaces, chats,
-reports and traces are company-scoped. Example workspaces are globally
-readable (read-only, badged "example"); user-ingested workspaces are
+Every account belongs to exactly one **company**; all systems, chats,
+reports and traces are company-scoped. Example systems are globally
+readable (read-only, badged "example"); user-ingested systems are
 company-private. There is **no self-registration** — accounts exist only
 through invitations. Enforcement is two-layered: every API route checks
 company membership server-side, and Row Level Security is ON for every table
@@ -79,7 +79,7 @@ The invitee sets a password on the invite page and lands in the app; from
 there, **Company settings** (sidebar footer → avatar menu, admins only) lets
 them invite further members, revoke pending invitations, and remove members
 (removal revokes access but keeps past chats). Roles: `admin` (invite/remove
-members, delete workspaces), `member` (everything else).
+members, delete systems), `member` (everything else).
 
 ### Supabase configuration
 
@@ -103,7 +103,7 @@ change-password in Profile settings (requires the current password).
 
 Two entrypoints share one pipeline (`lib/ingest/pipeline.ts`):
 
-- **In-app**: Workspaces → "Connect a repository" →
+- **In-app**: the Connections page → Connect a system →
   paste a public HTTPS git URL. Ingestion runs as a chunked background job
   (`ingestion_jobs` table; clone → parse → graph → summaries) with a live
   progress screen; the clone uses isomorphic-git (no git binary needed on
@@ -113,7 +113,7 @@ Two entrypoints share one pipeline (`lib/ingest/pipeline.ts`):
   ingestion (further jobs queue), and a failed job persists nothing.
   Summaries are generated at ingestion time only for the first 800 objects
   by inbound-edge count; the rest are generated lazily on first access
-  (search falls back to name matching meanwhile). User-ingested workspaces
+  (search falls back to name matching meanwhile). User-ingested systems
   are badged with source URL + date and can be deleted (admin only).
 - **CLI**:
 
@@ -121,7 +121,7 @@ Two entrypoints share one pipeline (`lib/ingest/pipeline.ts`):
 npm run seed -- --workspace <name> --source <git-url-or-local-path>
 ```
 
-Shipped workspaces:
+Shipped systems:
 
 - **abapGit** — the real [abapGit](https://github.com/abapGit/abapGit)
   repository (~1,900 files); no usage data (that state renders as
@@ -133,12 +133,14 @@ Shipped workspaces:
 The seeder (`scripts/seed.ts`) parses every `.abap`/`.tabl.xml` file with
 abaplint, extracts objects, call references (function / perform / class /
 interface) and table accesses with verbatim evidence lines, then writes
-everything to Postgres. Call targets that resolve to a workspace object get a
-`callee_id`; unresolved targets keep `callee_id = NULL` and stay visibly
-marked. A traced Haiku pass (`claude-haiku-4-5-20251001`) writes one summary
-per object into `objects.summary`, with token counts in `traces`.
-Re-seeding a workspace name replaces it (cascade delete + fresh insert). The
-seeder prints a parse summary and this sanity block after every run:
+everything to Postgres. Call targets that resolve to an object in the same
+system get a `callee_id`; unresolved targets keep `callee_id = NULL` and stay
+visibly marked. A traced Haiku pass (`claude-haiku-4-5-20251001`) writes one
+summary per object into `objects.summary`, with token counts in `traces`.
+Re-seeding under the same name replaces it (cascade delete + fresh insert). The
+seeder prints a parse summary and this sanity block after every run (the
+database schema and the `--workspace` seeder flag retain the original term
+*workspace* for what the UI calls a system):
 
 ```sql
 select count(*) from objects       where workspace_id = :ws;   -- objects
@@ -167,7 +169,7 @@ non-executable types (INTF, TABL) get no row. Identical output on every run.
 
 ## Migration Risk Grade
 
-Every object carries a deterministic **Migration Risk Grade**, derived exclusively from the persisted findings of the workspace's latest
+Every object carries a deterministic **Migration Risk Grade**, derived exclusively from the persisted findings of the system's latest
 finished report run by the SQL view `object_risk_grades` — recomputed
 automatically per run, never stored, never LLM-assigned:
 
@@ -175,7 +177,7 @@ automatically per run, never stored, never LLM-assigned:
 - **C** — at least one Tier-1 finding, but none severity-high
 - **B** — at least one Tier-2 finding and zero Tier-1 findings
 - **A** — zero Tier-1 and Tier-2 findings
-- **Ungraded** — the workspace has no finished report run yet (rendered as a
+- **Ungraded** — the system has no finished report run yet (rendered as a
   muted "–", never as A)
 
 Rule severity is seeded reference data in `lib/rules/rules.json`: **high** means
@@ -199,21 +201,22 @@ Parser failures never block a seed run: the object is stored with
 `parse_status='failed'` plus raw source, and the seeder prints a
 parse-success-rate summary.
 
-Current state for the shipped workspaces (see `docs/parse-failures.md`,
+Current state for the shipped systems (see `docs/parse-failures.md`,
 regenerated by `npm run parse-proof`): **abapGit 750/750 `.abap` files parse
-(100%)**, and all 12 `example-manufacturer` fixture objects parse — so both
-shipped workspaces currently have zero failed objects. The failure path is
-still exercised by unit tests.
+(100%)**, and all 13 `example-manufacturer` fixture objects parse (the 13th is
+the semantic hold-out object, authored after the rules freeze) — so both
+shipped systems currently have zero failed objects. The failure path is still
+exercised by unit tests.
 
 ## Architecture
 
-Three layers per workspace:
+Three layers per system:
 
 1. **Ingestion & graph** (build-time, deterministic) — abaplint parse → objects,
    call edges, table accesses with evidence lines → Postgres; one traced Haiku
    summary pass per object.
 2. **Agent** (runtime, selective) — Anthropic tool-use loop with four
-   workspace-scoped tools (`search_objects`, `read_object`, `where_used`,
+   system-scoped tools (`search_objects`, `read_object`, `where_used`,
    `get_usage_stats`); max 10 tool calls per query; streamed to the UI.
 3. **Deliverables** (runtime, exhaustive) — migration report batch job with a
    validator pass assigning evidence tiers; retirement list is pure SQL.
