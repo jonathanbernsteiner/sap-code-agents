@@ -3,9 +3,8 @@
  *
  *   npm run report -- [--workspace <name>] [--skip-llm]
  *
- * Thin wrapper around lib/report/job.ts (shared with the golden-report
- * test). Fails the process when any displayed Tier-1 finding does not
- * re-validate on its cited evidence.
+ * Thin wrapper around lib/report/job.ts. Fails the process when any
+ * displayed Tier-1 finding does not re-validate on its cited evidence.
  */
 import { closePool, query } from "../lib/db/client";
 import { runReport } from "../lib/report/job";

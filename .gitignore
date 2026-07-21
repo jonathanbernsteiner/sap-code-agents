@@ -38,3 +38,6 @@ next-env.d.ts
 supabase/.temp/
 .next-build/
 overview_to-be-deleted/
+
+# local Claude Code config (machine-specific tool permissions)
+.claude/

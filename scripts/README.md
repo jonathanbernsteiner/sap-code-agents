@@ -36,6 +36,6 @@ npm run gen-usage
 npm run report
 npm run parse-proof
 npm run benchmark
-npm run create-company -- --name "ACME" --admin-email a@acme.com
+npm run create-company -- --name "<company name>" --admin-email admin@example.com
 npm run backfill-target-kind
 ```

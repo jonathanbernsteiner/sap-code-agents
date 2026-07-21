@@ -1,9 +1,8 @@
 /**
- * Operator setup (Change Order 03): create a company and its first admin
- * invitation. There is no self-registration — this is how every tenant
- * starts.
+ * Operator setup: create a company and its first admin invitation. There is
+ * no self-registration — this is how every tenant starts.
  *
- *   npm run create-company -- --name "ACME" --admin-email a@acme.com
+ *   npm run create-company -- --name "<company name>" --admin-email admin@example.com
  *
  * Prints the invite link (and tries to send it via Supabase's invite
  * mailer). The invitee opens the link, sets a password, and lands in the
@@ -24,7 +23,7 @@ async function main() {
   const name = arg("--name");
   const adminEmail = arg("--admin-email")?.trim().toLowerCase();
   if (!name || !adminEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail)) {
-    console.error('Usage: npm run create-company -- --name "ACME" --admin-email a@acme.com');
+    console.error('Usage: npm run create-company -- --name "<company name>" --admin-email admin@example.com');
     process.exit(1);
   }
   const dbUrl = process.env.DATABASE_URL;

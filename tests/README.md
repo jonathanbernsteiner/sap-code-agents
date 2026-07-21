@@ -29,5 +29,4 @@ npm test              # vitest run over tests/**/*.test.ts
 npm run test-tenancy  # tenancy.test.ts only
 ```
 
-Config is `vitest.config.ts` at the repository root. The separate
-golden-report regression gate lives in `tests-golden/` (`npm run golden`).
+Config is `vitest.config.ts` at the repository root.

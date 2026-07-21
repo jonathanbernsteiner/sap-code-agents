@@ -1,6 +1,5 @@
 /**
- * Report renderers (MD/CSV) — shared between the export API and the golden
- * test, so the exported structure is regression-gated. Pure formatting over
+ * Report renderers (MD/CSV) — used by the export API. Pure formatting over
  * lib/report/data.ts: no LLM anywhere near the numbers.
  *
  * Section order (report restructure, identical on-screen and in MD):

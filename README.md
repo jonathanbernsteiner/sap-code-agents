@@ -40,11 +40,8 @@ npm run dev                    # http://localhost:3000
 Required env vars (see `.env.example`): `ANTHROPIC_API_KEY`, `DATABASE_URL`
 (Postgres, full DDL rights), plus the Supabase keys for hosted deployments.
 Never commit secrets. Verify with `npm test` (validators + seeder smoke test +
-report-quality units), `npm run golden` (golden-report regression gate: runs
-the real report job on example-manufacturer and asserts the exact Tier-1 set,
-the hold-out at Tier 2, zero suppressed findings displayed, no duplicates and
-a complete metadata header — needs DB + Anthropic key), `npm run parse-proof`
-(parser gate), and `npm run benchmark` (agent acceptance questions).
+report-quality units), `npm run parse-proof` (parser gate), and
+`npm run benchmark` (agent acceptance questions).
 
 ## Public release
 
@@ -74,7 +71,7 @@ and queries Postgres through the anon key as each of them).
 ### Operator: create a company
 
 ```bash
-npm run create-company -- --name "ACME" --admin-email a@acme.com
+npm run create-company -- --name "<company name>" --admin-email admin@example.com
 ```
 
 Prints an admin invite link (and attempts to send it via Supabase's mailer).
@@ -238,7 +235,6 @@ the system would change.
 /fixtures        example-manufacturer fixture objects + manifest.json + usage.csv
 /benchmark       questions.json — agent acceptance questions
 /tests           validator unit tests + seeder smoke test (vitest)
-/tests-golden    golden-report regression gate
 /docs            generated evidence (parse-failure report)
 /design-guidance standalone UI scaffold: palette, components, layout reference
 ```

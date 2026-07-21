@@ -1,6 +1,5 @@
 /**
  * Product identity — single source of truth.
- * Renamed from "Codeatlas" 2026-07-19 (supersedes Change Order 01, A5).
  */
 export const PRODUCT_NAME = "SAP Code Agents";
 export const PRODUCT_DESCRIPTION =

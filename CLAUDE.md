@@ -8,12 +8,6 @@ Supabase Postgres · Anthropic API · @abaplint/core · Vercel.
 numbers from SQL, evidence tiers, labeled simulated data, computed diagrams).
 These are hard requirements, not suggestions.**
 
-## Autonomous execution
-
-If asked to execute, continue, or finish the build: read `AUTOPILOT.md` (protocol +
-per-phase acceptance gates) and `PROGRESS.md` (current state), then proceed. A phase
-is done only when its gate commands actually pass; record evidence in `PROGRESS.md`.
-
 ## Commands
 
 - `npm run dev` / `npm run build` / `npm test` (vitest) / `npm run lint`

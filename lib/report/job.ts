@@ -1,10 +1,9 @@
 /**
- * Migration report job (Change Order 01 restructuring of the Phase 5 batch).
+ * Migration report job.
  *
  * Findings are collected in memory, then pushed through the systemic quality
- * pipeline — dedupe (A3) → claim-evidence check (A1) → suppression (A2) —
- * and written in one pass under a report_runs row (A4). Callers: the CLI
- * (scripts/report.ts) and the golden-report test.
+ * pipeline — dedupe → claim-evidence check → suppression — and written in one
+ * pass under a report_runs row. Called by the CLI (scripts/report.ts).
  *
  * Tiers: deterministic validator confirmed → Tier 1; parser evidence without
  * validator confirmation, or located verbatim LLM citation → Tier 2;
@@ -342,7 +341,7 @@ export async function runReport(
   );
 
   // CO-06: the web trigger pre-creates the run row (stage 'queued') so it can
-  // return the id immediately; the CLI/golden path still creates it here.
+  // return the id immediately; the CLI path still creates it here.
   let run: { id: string };
   if (opts.runId) {
     run = { id: opts.runId };

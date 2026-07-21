@@ -14,8 +14,7 @@ Parse failures never block a seed run: a failed object is stored with
 parse-success-rate summary.
 
 The narrative documentation for this project lives at the repository root:
-`README.md` (product spec and core principles), `CLAUDE.md` (conventions),
-`AUTOPILOT.md` (build protocol and acceptance gates), `PROGRESS.md` (build log).
+`README.md` (product spec and core principles) and `CLAUDE.md` (conventions).
 
 ## Commands
 

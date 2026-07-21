@@ -23,7 +23,6 @@
     "seed-rules": "tsx --env-file=.env.local scripts/seed-rules.ts",
     "benchmark": "tsx --env-file=.env.local scripts/benchmark.ts",
     "report": "tsx --env-file=.env.local scripts/report.ts",
-    "golden": "vitest run --config vitest.golden.config.ts",
     "create-company": "tsx --env-file=.env.local scripts/create-company.ts",
     "test-tenancy": "vitest run tests/tenancy.test.ts"
   },

@@ -1,8 +1,8 @@
 /**
  * Report export: GET /api/report/export?workspace=<name>&format=md|csv|pdf
- * Rendering lives in lib/report/render.ts + lib/report/pdf.ts (shared with
- * the golden test) over lib/report/data.ts (shared with the on-screen
- * report) — the exports follow the same section order as the page:
+ * Rendering lives in lib/report/render.ts + lib/report/pdf.ts over
+ * lib/report/data.ts (shared with the on-screen report) — the exports
+ * follow the same section order as the page:
  * executive summary → run snapshot → retirement → Tier 1 by rule →
  * Tier 2 by object → Tier 3.
  */
