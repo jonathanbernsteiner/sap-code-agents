@@ -84,7 +84,7 @@ members, delete systems), `member` (everything else).
 ### Supabase configuration
 
 - Email auth **enabled**, self-signup **disabled** (`disable_signup: true`).
-- Site URL `https://sap-code-agents.vercel.app`; redirect allowlist covers
+- Site URL `https://your-app.example.com`; redirect allowlist covers
   `/auth/callback`, `/invite/*`, `/reset-password` on production and
   `http://localhost:3000`.
 - SMTP: not configured — Supabase's default mailer is heavily rate-limited,
